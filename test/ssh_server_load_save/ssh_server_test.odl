@@ -1,0 +1,9 @@
+include "../../odl/ssh_server_definition.odl";
+
+%config {
+    save_file = "./test_saved.odl";
+}
+
+%populate {
+    on event "*" call print_event;
+}

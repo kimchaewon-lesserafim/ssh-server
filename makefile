@@ -11,8 +11,9 @@ define install_to
 	$(INSTALL) -D -p -m 0644 odl/ssh_server_definition.odl $(1)/etc/amx/ssh_server/ssh_server_definition.odl
 	$(INSTALL) -D -p -m 0644 odl/ssh_server_defaults.odl $(1)/etc/amx/ssh_server/ssh_server_defaults.odl
 	$(INSTALL) -D -p -m 0644 odl/ssh_server_uci.odl $(1)/etc/amx/ssh_server/ssh_server_uci.odl
-	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/object/amx-ssh-server.so.$(VERSION) $(1)/usr/lib/amx/ssh_server/ssh_server.so.$(VERSION)
+	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/object/ssh_server.so $(1)/usr/lib/amx/ssh_server/ssh_server.so
 	$(INSTALL) -d -m 0755 $(1)$(BINDIR)
+	$(INSTALL) -D -p -m 0755 scripts/ssh-server.sh $(1)$(INITDIR)
 endef
 
 define create_changelog
@@ -37,8 +38,6 @@ clean:
 
 install: all
 	$(call install_to,$(DEST))
-	ln -sfr $(DEST)/usr/lib/amx/ssh_server/ssh_server.so.$(VERSION) $(DEST)/usr/lib/amx/ssh_server/ssh_server.so.$(VMAJOR)
-	ln -sfr $(DEST)/usr/lib/amx/ssh_server/ssh_server.so.$(VERSION) $(DEST)/usr/lib/amx/ssh_server/ssh_server.so
 	ln -sfr $(DEST)$(BINDIR)/amxrt $(DEST)$(BINDIR)/ssh_server
 
 package: all

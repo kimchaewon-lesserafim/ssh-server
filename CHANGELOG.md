@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.0 - 2022-04-29(08:23:12 +0000)
+
+### Fixes
+
+- [tr181 plugins][makefile] Dangerous clean target for all tr181 components
+
+### Other
+
+- [amx][SSH Server plugin] Integrate amx SSH server on SOP
+
 ## Release 0.0.3 - 2021-03-01(18:12:08 +0000)
 
 ### Changes

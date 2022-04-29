@@ -71,12 +71,17 @@
 #include <fcntl.h>
 #include <errno.h>
 
+#include <debug/sahtrace.h>
+
+#include <netmodel/client.h>
+
 #include "dm_ssh_server.h"
 
 typedef struct _ssh_server {
     amxd_dm_t* dm;
     amxo_parser_t* parser;
     amxp_timer_t* timer;
+    amxm_shared_object_t* so;
 } ssh_server_t;
 
 static ssh_server_t app;
@@ -84,7 +89,8 @@ static ssh_server_t app;
 static int ssh_server_check_sessions(UNUSED amxd_object_t* templ,
                                      amxd_object_t* instance,
                                      UNUSED void* priv) {
-    amxp_proc_ctrl_t* dropbear_ctrl = (amxp_proc_ctrl_t*) instance->priv;
+    ssh_server_instance_t* ssh_server = instance->priv;
+    amxp_proc_ctrl_t* dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
     size_t current_sessions = 0;
 
     current_sessions = amxp_proc_ctrl_get_child_pids(dropbear_ctrl);
@@ -130,6 +136,55 @@ amxo_parser_t* ssh_server_get_parser(void) {
     return app.parser;
 }
 
+static bool load_module(const char* dir, const char* module, const char* controller) {
+    const char* path = NULL;
+    amxc_string_t path_str;
+    int rv = -1;
+
+    amxc_string_init(&path_str, 0);
+
+    when_str_empty(module, exit);
+    when_str_empty(dir, exit);
+
+    amxc_string_setf(&path_str, "%s/%s.so", dir, module);
+    path = amxc_string_get(&path_str, 0);
+
+    rv = amxm_so_open(&app.so, controller, path);
+    if(rv != 0) {
+        SAH_TRACEZ_ERROR(ME, "Failed to load module %s", path);
+        goto exit;
+    } else {
+        SAH_TRACEZ_INFO(ME, "module %s loaded", path);
+    }
+
+exit:
+    amxc_string_clean(&path_str);
+    return rv == 0;
+}
+
+static bool load_firewall_module(UNUSED amxd_object_t* obj) {
+    const char* dir = GETP_CHAR(ssh_server_get_config(), "modules.fw-directory");
+    return load_module(dir, "mod-fw-amx", "fw");
+}
+
+static bool load_modules(amxd_object_t* obj) {
+    bool rv = true;
+    rv &= load_firewall_module(obj);
+    return rv;
+}
+
+static void unload_modules(void) {
+    app.so = NULL;
+    amxm_close_all();
+}
+
+static void cleanup_ssh_servers(void) {
+    amxd_object_t* root = amxd_dm_get_root(app.dm);
+    amxd_object_t* obj = NULL;
+    obj = amxd_object_findf(root, "SSH.Server.");
+    amxd_object_for_all(obj, ".[Alias != ''].", ssh_server_cleanup, NULL);
+}
+
 int _ssh_server_main(int reason,
                      amxd_dm_t* dm,
                      amxo_parser_t* parser) {
@@ -138,11 +193,18 @@ int _ssh_server_main(int reason,
     case 0:     // START
         app.dm = dm;
         app.parser = parser;
+        netmodel_initialize();
+        load_modules(amxd_dm_findf(dm, "SSH"));
         amxp_timer_new(&app.timer, ssh_server_check, NULL);
         break;
     case 1:     // STOP
         app.dm = NULL;
         amxp_timer_delete(&app.timer);
+        cleanup_ssh_servers();
+        netmodel_cleanup();
+        unload_modules();
+        app.dm = NULL;
+        app.parser = NULL;
         break;
     }
 

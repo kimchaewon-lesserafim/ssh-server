@@ -68,21 +68,24 @@ extern "C"
 
 #include "ssh_server.h"
 
-#include <amxd/amxd_dm.h>
-#include <amxd/amxd_object.h>
-#include <amxd/amxd_transaction.h>
-#include <amxo/amxo.h>
-#include <amxo/amxo_save.h>
-
 #include "ssh_server_dropbear_ctrl.h"
+
+#include <netmodel/client.h>
+#include <netmodel/common_api.h>
 
 // common helper functions
 amxd_dm_t * PRIVATE ssh_server_get_dm(void);
 amxc_var_t* PRIVATE ssh_server_get_config(void);
 amxo_parser_t* PRIVATE ssh_server_get_parser(void);
 void PRIVATE ssh_server_start_monitor(void);
+int PRIVATE ssh_server_cleanup(amxd_object_t* templ,
+                               amxd_object_t* instance,
+                               void* priv);
 
 // data model helper functions
+
+int PRIVATE ssh_update_status(amxd_object_t* ssh, const char* status);
+
 void PRIVATE ssh_server_fetch_settings(amxd_object_t* instance, amxc_var_t* settings);
 int PRIVATE ssh_server_update_status(amxd_object_t* server, const char* status);
 int PRIVATE ssh_server_update_sessions(amxd_object_t* server, uint32_t sessions);
@@ -95,13 +98,36 @@ int ssh_server_proc_initialize(amxd_object_t* templ,
 void PRIVATE ssh_server_proc_disabled(const char* const event_name,
                                       const amxc_var_t* const event_data,
                                       void* const priv);
+
+// firewall helper functions
+
+int PRIVATE ssh_server_enable_fw_services(amxd_object_t* server);
+int PRIVATE ssh_server_disable_fw_services(amxd_object_t* server);
+
+// key authentication helper functions
+void ssh_handle_authorized_keys_changed(amxd_object_t* ssh_server_obj);
+
+// netmodel helper functions
+int ssh_server_open_netmodel_queries(ssh_server_instance_t* ssh_server,
+                                     const char* intf,
+                                     netmodel_callback_t ipv4_handler,
+                                     netmodel_callback_t ipv6_handler
+                                     );
+
+void ssh_server_close_netmodel_queries(ssh_server_instance_t* server);
+
+void ipv4_luckyaddraddress_cb(const char* sig_name,
+                              const amxc_var_t* data,
+                              void* priv);
+void ipv6_getaddrs_cb(const char* sig_name,
+                      const amxc_var_t* data,
+                      void* priv);
+
+
 // entry-point(s)
 int _ssh_server_main(int reason, amxd_dm_t* dm, amxo_parser_t* parser);
 
 // data model event handlers
-void _print_event(const char* const event_name,
-                  const amxc_var_t* const event_data,
-                  void* const priv);
 
 void _app_start(const char* const event_name,
                 const amxc_var_t* const event_data,
@@ -127,6 +153,14 @@ void _ssh_server_duration_changed(const char* const event_name,
                                   const amxc_var_t* const event_data,
                                   void* const priv);
 
+void _ssh_server_interface_changed(const char* const event_name,
+                                   const amxc_var_t* const event_data,
+                                   void* const priv);
+
+void _ssh_server_authorized_keys_changed(const char* const event_name,
+                                         const amxc_var_t* const event_data,
+                                         void* const priv);
+
 void _ssh_server_settings_changed(const char* const event_name,
                                   const amxc_var_t* const event_data,
                                   void* const priv);
@@ -141,19 +175,10 @@ amxd_status_t _cleanup_server(amxd_object_t* object,
 
 // data model methods
 amxd_status_t _close_sessions(amxd_object_t* object,
-                              UNUSED amxd_function_t* func,
-                              UNUSED amxc_var_t* args,
+                              amxd_function_t* func,
+                              amxc_var_t* args,
                               amxc_var_t* ret);
 
-amxd_status_t _SSH_save(amxd_object_t* object,
-                        amxd_function_t* func,
-                        amxc_var_t* args,
-                        amxc_var_t* ret);
-
-amxd_status_t _SSH_load(amxd_object_t* object,
-                        amxd_function_t* func,
-                        amxc_var_t* args,
-                        amxc_var_t* ret);
 #ifdef __cplusplus
 }
 #endif

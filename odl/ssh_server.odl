@@ -60,12 +60,27 @@
 
 %config {
     name = "ssh_server";
+    storage-type = "odl";
+    storage-path = "${rw_data_path}/${name}";
     import-dbg = true;
+
+    odl = {
+        load-dm-events = false,
+        dm-load = true,
+        dm-save = true,
+        dm-save-on-changed = true,
+        dm-save-delay = 1000,
+        dm-defaults = "ssh_server_defaults.odl",
+        directory = "${storage-path}/odl"
+    };
+
+    // modules
+    modules = {
+        fw-directory = "/usr/lib/amx/modules"
+    };
 
     // main files
     definition_file = "${name}_definition.odl";
-    defaults_file = "${name}_defaults.odl";
-    save_file = "${prefix}${cfg-dir}/${name}/${name}_save.odl";
 
     system-signals = [ 17 ]; // enable SIGCHILD
 
@@ -75,7 +90,10 @@
         type = "syslog",
         level = 500
     };
-    trace-zones = ["SSH", "dropbear"];
+
+    trace-zones = {
+         "sshserver" = 500
+    }; 
 
     // Application settings
     dropbear-child-monitor = {
@@ -88,19 +106,13 @@
     };
 }
 
-#include "${name}_${storage-type}.odl";
-
 import "${name}.so" as "${name}";
 
 #include "mod_sahtrace.odl";
 
 include "${definition_file}";
-include "${defaults_file}";
 
 %define {
     entry-point ssh_server.ssh_server_main;
 }
 
-%populate {
-    on event "*" call print_event;
-}

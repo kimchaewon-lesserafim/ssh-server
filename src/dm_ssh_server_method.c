@@ -69,83 +69,22 @@
 
 #include "dm_ssh_server.h"
 
-static int ssh_server_delete_all(UNUSED amxd_object_t* templ,
-                                 amxd_object_t* instance,
-                                 void* priv) {
-    amxd_trans_t* transaction = (amxd_trans_t*) priv;
-
-    amxd_trans_del_inst(transaction, amxd_object_get_index(instance), NULL);
-
-    return 0;
-}
-
 amxd_status_t _close_sessions(amxd_object_t* object,
                               UNUSED amxd_function_t* func,
                               UNUSED amxc_var_t* args,
                               amxc_var_t* ret) {
-    amxp_proc_ctrl_t* ctrl = (amxp_proc_ctrl_t*) object->priv;
-    uint32_t pids = 0;
-
-    pids = amxp_proc_ctrl_get_child_pids(ctrl);
-    amxc_var_set(uint32_t, ret, pids);
-
-    amxp_proc_ctrl_stop_childs(ctrl);
-    return amxd_status_ok;
-}
-
-amxd_status_t _SSH_save(amxd_object_t* object,
-                        UNUSED amxd_function_t* func,
-                        UNUSED amxc_var_t* args,
-                        UNUSED amxc_var_t* ret) {
-    amxo_parser_t* parser = ssh_server_get_parser();
-    amxc_var_t* config = ssh_server_get_config();
-    const char* filename = GET_CHAR(config, "save_file");
-
-    amxo_parser_save_object(parser, filename, object, false);
-
-    return amxd_status_ok;
-}
-
-#define UPDATE_OBJECTS                      \
-    "%config {"                             \
-    "    populate-behavior = {"             \
-    "        duplicate-instance = 'update'" \
-    "    };"                                \
-    "}"
-
-amxd_status_t _SSH_load(amxd_object_t* object,
-                        UNUSED amxd_function_t* func,
-                        UNUSED amxc_var_t* args,
-                        UNUSED amxc_var_t* ret) {
-    bool reset = GET_BOOL(args, "reset");
-
-    amxc_var_t* cfg_pop = NULL;
-    amxo_parser_t* parser = ssh_server_get_parser();
-    amxc_var_t* config = ssh_server_get_config();
-    amxd_dm_t* dm = ssh_server_get_dm();
-    bool is_enabled = false;
-
-    const char* filename = GET_CHAR(config, "save_file");
-    amxd_object_t* servers = amxd_object_get(object, "Server");
-    amxd_object_t* root = amxd_object_get_root(object);
-
-    if(reset) {
-        amxd_trans_t transaction;
-        amxd_trans_init(&transaction);
-        amxd_trans_select_object(&transaction, servers);
-        amxd_object_for_all(servers, "*", ssh_server_delete_all, &transaction);
-        amxd_trans_apply(&transaction, dm);
-        amxd_trans_clean(&transaction);
-    } else {
-        amxo_parser_parse_string(parser, UPDATE_OBJECTS, root);
+    when_null(object, exit);
+    ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) object->priv;
+    if(ssh_server) {
+        uint32_t pids = 0;
+        amxp_proc_ctrl_t* ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
+        if(ctrl) {
+            pids = amxp_proc_ctrl_get_child_pids(ctrl);
+            amxc_var_set(uint32_t, ret, pids);
+            amxp_proc_ctrl_stop_childs(ctrl);
+        }
     }
-
-    amxo_parser_parse_file(parser, filename, root);
-    cfg_pop = GET_ARG(config, "populate-behavior");
-    amxc_var_delete(&cfg_pop);
-
-    is_enabled = amxd_object_get_value(bool, object, "Enable", NULL);
-    amxd_object_for_all(servers, "*", ssh_server_proc_initialize, &is_enabled);
-
+exit:
     return amxd_status_ok;
 }
+

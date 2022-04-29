@@ -4,14 +4,13 @@ include "../../odl/ssh_server_definition.odl";
     object SSH.Server {
         instance add (0,"") {
             parameter Enable = true;
+            parameter Interface = "lan";
             parameter Port = 2222;
         }
         instance add (0,"") {
             parameter Port = 2223;
+            parameter Interface = "lan";
         }
     }
 }
 
-%populate {
-    on event "*" call print_event;
-}

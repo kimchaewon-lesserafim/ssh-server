@@ -71,14 +71,16 @@
 #include <fcntl.h>
 #include <errno.h>
 
+#include <debug/sahtrace.h>
+
 #include "ssh_server.h"
 #include "ssh_server_dropbear_ctrl.h"
 
 int dropbear_ctrl_build_cmd(amxc_array_t* cmd, amxc_var_t* settings) {
-    amxc_string_t port_cfg;
 
-    amxc_string_init(&port_cfg, 0);
     amxc_array_append_data(cmd, strdup("dropbear"));
+    amxc_array_append_data(cmd, strdup("-F"));
+
     if(!GET_BOOL(settings, CFG_ALLOW_PWD_LOGIN)) {
         amxc_array_append_data(cmd, strdup("-s"));
     }
@@ -88,22 +90,42 @@ int dropbear_ctrl_build_cmd(amxc_array_t* cmd, amxc_var_t* settings) {
     if(!GET_BOOL(settings, CFG_ALLOW_ROOT_PWD_LOGIN)) {
         amxc_array_append_data(cmd, strdup("-g"));
     }
-    amxc_array_append_data(cmd, strdup("-F"));
-    amxc_array_append_data(cmd, strdup("-E"));
-    amxc_array_append_data(cmd, strdup("-R"));
+
+    {
+        uint32_t authtries = GET_UINT32(settings, CFG_MAX_AUTH_TRIES);
+        amxc_string_t authtries_cfg;
+        amxc_string_init(&authtries_cfg, 0);
+        amxc_string_setf(&authtries_cfg, "-T %d", authtries);
+        amxc_array_append_data(cmd, amxc_string_take_buffer(&authtries_cfg));
+
+    }
+    // by default use syslog instead of stderr
+    // do not generate hostkeys automatically
+    // amxc_array_append_data(cmd, strdup("-E"));
+    // amxc_array_append_data(cmd, strdup("-R"));
 
     {
         uint32_t port = GET_UINT32(settings, CFG_PORT);
-        const char* address = GET_CHAR(settings, CFG_ADDRESS);
-        amxc_array_append_data(cmd, strdup("-p"));
-        if((address != NULL) && (*address != 0)) {
-            amxc_string_setf(&port_cfg, "%s:%d", address, port);
-        } else {
-            amxc_string_setf(&port_cfg, "%d", port);
-        }
-        amxc_array_append_data(cmd, amxc_string_take_buffer(&port_cfg));
 
+        amxc_var_t* ips = GET_ARG(settings, CFG_ADDRESS);
+        const amxc_llist_t* ip_list = amxc_var_constcast(amxc_llist_t, ips);
+        amxc_llist_for_each(it, ip_list) {
+            amxc_string_t port_cfg;
+            amxc_string_init(&port_cfg, 0);
+            amxc_var_t* var_ip = amxc_var_from_llist_it(it);
+            const char* ip = amxc_var_constcast(cstring_t, var_ip);
+            SAH_TRACEZ_ERROR(ME, "ip:%s port:%d", ip, port);
+            amxc_string_setf(&port_cfg, "-p%s:%d", ip, port);
+            amxc_array_append_data(cmd, strdup(port_cfg.buffer));
+            SAH_TRACEZ_ERROR(ME, "port arg: %s", port_cfg.buffer);
+            amxc_string_clean(&port_cfg);
+        }
     }
 
+    for(uint32_t i = 0; i < amxc_array_capacity(cmd); i++) {
+        SAH_TRACEZ_INFO(ME, "dropbear cmd arg: %s",
+                        (const char*) amxc_array_it_get_data(amxc_array_get_at(cmd, i)));
+    }
     return 0;
 }
+

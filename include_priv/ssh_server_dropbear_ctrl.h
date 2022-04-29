@@ -66,11 +66,10 @@ extern "C"
 {
 #endif
 
-#define SERVICE_NAME "dropbear"
 #define CFG_ALLOW_PWD_LOGIN "allow_password_login"
 #define CFG_ALLOW_ROOT_LOGIN "allow_root_login"
 #define CFG_ALLOW_ROOT_PWD_LOGIN "allow_root_password_login"
-#define CFG_PORTS  "ports"
+#define CFG_MAX_AUTH_TRIES "max_auth_tries"
 #define CFG_PORT "port"
 #define CFG_ADDRESS "address"
 

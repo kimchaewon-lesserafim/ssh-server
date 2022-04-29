@@ -69,18 +69,35 @@ extern "C"
 #include <stdint.h>
 
 #include <amxc/amxc.h>
+#include <amxc/amxc_macros.h>
 #include <amxp/amxp.h>
 #include <amxp/amxp_proc_info.h>
+#include <amxm/amxm.h>
 
-#define UNUSED __attribute__((unused))
-#define PRIVATE __attribute__ ((visibility("hidden")))
-#define CONSTRUCTOR(x) __attribute__((constructor(x)))
-#define DESTRUCTOR(x) __attribute__((destructor(x)))
+#include <amxd/amxd_types.h>
+#include <amxd/amxd_path.h>
+#include <amxd/amxd_dm.h>
+#include <amxd/amxd_object.h>
+#include <amxd/amxd_transaction.h>
 
-#define when_null(x, l) if(x == NULL) { goto l; }
-#define when_failed(x, l) if(x != 0) { goto l; }
-#define when_false(x, l) if(!x) { goto l; }
-#define when_true(x, l) if(!x) { goto l; }
+#include <amxo/amxo.h>
+
+#include <netmodel/common_api.h>
+
+#define ME "sshserver"
+
+typedef struct ssh_server_instance_ {
+    amxd_object_t* object;
+    amxp_proc_ctrl_t* proc_ctrl;
+    bool proc_ctrl_restart;
+    bool proc_ctrl_stopping;
+    netmodel_query_t* ipv4_luckyaddrquery;
+    netmodel_query_t* ipv6_getaddrsquery;
+    char* ipv6_fw_serviceid;
+    char* ipv4_fw_serviceid;
+    char* ipv4_addr;
+    amxc_string_t ipv6addr_str;
+} ssh_server_instance_t;
 
 #ifdef __cplusplus
 }

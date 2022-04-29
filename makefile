@@ -5,17 +5,6 @@ NOW = $(shell date +"%Y-%m-%d(%H:%M:%S %z)")
 # Extra destination directories
 PKGDIR = ./output/$(MACHINE)/pkg/
 
-# helper functions - used in multiple targets
-define install_to
-	$(INSTALL) -D -p -m 0644 odl/ssh_server.odl $(1)/etc/amx/ssh_server/ssh_server.odl
-	$(INSTALL) -D -p -m 0644 odl/ssh_server_definition.odl $(1)/etc/amx/ssh_server/ssh_server_definition.odl
-	$(INSTALL) -D -p -m 0644 odl/ssh_server_defaults.odl $(1)/etc/amx/ssh_server/ssh_server_defaults.odl
-	$(INSTALL) -D -p -m 0644 odl/ssh_server_uci.odl $(1)/etc/amx/ssh_server/ssh_server_uci.odl
-	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/object/ssh_server.so $(1)/usr/lib/amx/ssh_server/ssh_server.so
-	$(INSTALL) -d -m 0755 $(1)$(BINDIR)
-	$(INSTALL) -D -p -m 0755 scripts/ssh-server.sh $(1)$(INITDIR)
-endef
-
 define create_changelog
 	@$(ECHO) "Update changelog"
 	mv CHANGELOG.md CHANGELOG.md.bak
@@ -37,11 +26,21 @@ clean:
 	$(MAKE) -C src clean
 
 install: all
-	$(call install_to,$(DEST))
+	$(INSTALL) -D -p -m 0644 odl/ssh_server.odl $(DEST)/etc/amx/ssh_server/ssh_server.odl
+	$(INSTALL) -D -p -m 0644 odl/ssh_server_definition.odl $(DEST)/etc/amx/ssh_server/ssh_server_definition.odl
+	$(INSTALL) -D -p -m 0644 odl/ssh_server_defaults.odl $(DEST)/etc/amx/ssh_server/ssh_server_defaults.odl
+	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/object/ssh-server.so $(DEST)/usr/lib/amx/ssh_server/ssh_server.so
+	$(INSTALL) -d -m 0755 $(DEST)$(BINDIR)
+	$(INSTALL) -D -p -m 0755 scripts/ssh-server.sh $(DEST)$(INITDIR)/$(COMPONENT)
 	ln -sfr $(DEST)$(BINDIR)/amxrt $(DEST)$(BINDIR)/ssh_server
 
 package: all
-	$(call install_to,$(PKGDIR))
+	$(INSTALL) -D -p -m 0644 odl/ssh_server.odl $(PKGDIR)/etc/amx/ssh_server/ssh_server.odl
+	$(INSTALL) -D -p -m 0644 odl/ssh_server_definition.odl $(PKGDIR)/etc/amx/ssh_server/ssh_server_definition.odl
+	$(INSTALL) -D -p -m 0644 odl/ssh_server_defaults.odl $(PKGDIR)/etc/amx/ssh_server/ssh_server_defaults.odl
+	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/object/ssh-server.so $(PKGDIR)/usr/lib/amx/ssh_server/ssh_server.so
+	$(INSTALL) -d -m 0755 $(PKGDIR)$(BINDIR)
+	$(INSTALL) -D -p -m 0755 scripts/ssh-server.sh $(PKGDIR)$(INITDIR)/$(COMPONENT)
 	cd $(PKGDIR) && $(TAR) -czvf ../$(COMPONENT)-$(VERSION).tar.gz .
 	cp $(PKGDIR)../$(COMPONENT)-$(VERSION).tar.gz .
 	make -C packages
@@ -49,8 +48,18 @@ package: all
 changelog:
 	$(call create_changelog)
 
+doc:
+	$(eval ODLFILES += odl/ssh_server.odl)
+	$(eval ODLFILES += odl/ssh_server_definition.odl)
+	$(eval ODLFILES += odl/ssh_server_defaults.odl)
+
+	mkdir -p output/xml
+	mkdir -p output/html
+	amxo-cg -Gxml,output/xml/$(COMPONENT).xml $(or $(ODLFILES), "")
+	amxo-xml-to -x html -o output-dir=output/html -o title="$(COMPONENT)" -o version=$(VERSION) -o sub-title="Datamodel reference" output/xml/*.xml
+
 test:
 	$(MAKE) -C test run
 	$(MAKE) -C test coverage
 
-.PHONY: all clean changelog install package test
+.PHONY: all clean changelog install package doc test

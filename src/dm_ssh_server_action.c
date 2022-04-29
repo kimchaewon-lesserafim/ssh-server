@@ -59,7 +59,30 @@
 ****************************************************************************/
 
 #include <stdio.h>
+#include <stdlib.h>
+
 #include "dm_ssh_server.h"
+
+int ssh_server_cleanup(UNUSED amxd_object_t* templ,
+                       amxd_object_t* instance,
+                       UNUSED void* priv) {
+
+    amxp_proc_ctrl_t* dropbear_ctrl = NULL;
+    ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) instance->priv;
+
+    if(ssh_server) {
+        ssh_server_close_netmodel_queries(ssh_server);
+
+        ssh_server_disable_fw_services(instance);
+
+        dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
+        amxp_proc_ctrl_delete(&dropbear_ctrl);
+
+        free(ssh_server);
+        instance->priv = NULL;
+    }
+    return 0;
+}
 
 amxd_status_t _cleanup_server(amxd_object_t* object,
                               UNUSED amxd_param_t* param,
@@ -68,16 +91,13 @@ amxd_status_t _cleanup_server(amxd_object_t* object,
                               amxc_var_t* const retval,
                               UNUSED void* priv) {
     amxd_status_t status = amxd_status_ok;
-    amxp_proc_ctrl_t* dropbear_ctrl = NULL;
 
     if(reason != action_object_destroy) {
         status = amxd_status_function_not_implemented;
         goto leave;
     }
 
-    dropbear_ctrl = (amxp_proc_ctrl_t*) object->priv;
-    object->priv = NULL;
-    amxp_proc_ctrl_delete(&dropbear_ctrl);
+    ssh_server_cleanup(NULL, object, NULL);
 
     amxc_var_clean(retval);
 

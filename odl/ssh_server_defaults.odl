@@ -1,4 +1,15 @@
 %populate {
     object SSH {
+        object Server {
+            instance add("lan") {
+                parameter Interface = "Device.IP.Interface.3.";
+                parameter Port = 23;
+            }
+            instance add("wan") {
+                parameter Interface = "Device.IP.Interface.2.";
+                parameter Port =23;
+                parameter AllowPasswordLogin = false; 
+            }
+        }
     }
 }

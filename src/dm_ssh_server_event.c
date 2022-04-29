@@ -66,133 +66,383 @@
 #include <stdlib.h>
 #include <string.h>
 #include <signal.h>
+#include <errno.h>
+#include <sys/stat.h>
+
+#include <netmodel/client.h>
+#include <netmodel/common_api.h>
+
+#include <debug/sahtrace.h>
+#include <debug/sahtrace_macros.h>
 
 #include "dm_ssh_server.h"
 
-#define ssh_server_start ssh_server_enable
-static int ssh_server_enable(UNUSED amxd_object_t* templ,
-                             amxd_object_t* server,
-                             UNUSED void* priv) {
-    int retval = 0;
+static int ssh_server_initialize(amxd_object_t* templ, amxd_object_t* instance, void* priv);
+
+static int ssh_server_start(UNUSED amxd_object_t* templ,
+                            amxd_object_t* server,
+                            UNUSED void* priv) {
+    SAH_TRACEZ_INFO(ME, "ssh_server_start: %s", amxd_object_get_name(server, AMXD_OBJECT_NAMED));
+    int retval = -1;
     uint32_t time = 0;
     char* status = NULL;
-    amxp_proc_ctrl_t* dropbear_ctrl = (amxp_proc_ctrl_t*) server->priv;
-
+    ssh_server_instance_t* ssh_server = NULL;
+    amxp_proc_ctrl_t* dropbear_ctrl = NULL;
     amxc_var_t settings;
-    amxc_var_init(&settings);
 
+    when_null(server, exit);
+    /* enable firewall rules */
+    retval = ssh_server_enable_fw_services(server);
+    if(retval != 0) {
+        ssh_server_disable_fw_services(server);
+        ssh_server_update_status(server, (void*) "Error");
+        return retval;
+    }
+    ssh_server = (ssh_server_instance_t*) server->priv;
+    dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
+    amxc_var_init(&settings);
     ssh_server_fetch_settings(server, &settings);
     time = amxd_object_get_value(uint32_t, server, "ActivationDuration", NULL);
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    if((status == NULL) || (strcmp(status, "Running") != 0)) {
+    if((status == NULL) || (strcmp(status, "Running") != 0) ||
+       (ssh_server->proc_ctrl_stopping == false)) {
+        SAH_TRACEZ_INFO(ME, "start dropbear");
         retval = amxp_proc_ctrl_start(dropbear_ctrl, time, &settings);
         if(retval == 0) {
-            ssh_server_update_status(server, "Running");
+            ssh_server_update_status(server, (void*) "Running");
             ssh_server_start_monitor();
         } else {
-            ssh_server_update_status(server, "Error");
+            ssh_server_disable_fw_services(server);
+            ssh_server_update_status(server, (void*) "Error");
+        }
+    } else {
+        if(ssh_server->proc_ctrl_stopping) {
+            ssh_server->proc_ctrl_restart = true;
         }
     }
-
     free(status);
     amxc_var_clean(&settings);
-
+exit:
     return retval;
 }
 
-#define ssh_server_stop ssh_server_disable
+static int ssh_server_enable(UNUSED amxd_object_t* templ,
+                             amxd_object_t* server,
+                             UNUSED void* priv) {
+    SAH_TRACEZ_INFO(ME, "ssh_server_enable");
+    int retval = -1;
+    char* intf = NULL;
+
+    when_null(server, exit);
+    ssh_server_update_status(server, (void*) "Enabled");
+    ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
+    if(ssh_server) {
+        intf = amxd_object_get_value(cstring_t, server, "Interface", NULL);
+        when_str_empty(intf, error);
+        retval = ssh_server_open_netmodel_queries(ssh_server, intf,
+                                                  ipv4_luckyaddraddress_cb,
+                                                  ipv6_getaddrs_cb);
+        when_failed(retval, error);
+        free(intf);
+    } else {
+        bool is_enabled = true;
+        retval = ssh_server_initialize(NULL, server, &is_enabled);
+        when_failed(retval, error);
+    }
+    return retval;
+error:
+    free(intf);
+    retval = -1;
+    ssh_server_update_status(server, (void*) "Error");
+exit:
+    return retval;
+}
+
+static int ssh_server_stop(UNUSED amxd_object_t* templ,
+                           amxd_object_t* server,
+                           UNUSED void* priv) {
+    SAH_TRACEZ_INFO(ME, "ssh_server_stop");
+
+    int retval = -1;
+    const char* status = NULL;
+    ssh_server_instance_t* ssh_server = NULL;
+
+    when_null(server, exit);
+    ssh_server = (ssh_server_instance_t*) server->priv;
+    status = (const char*) priv;
+    ssh_server_disable_fw_services(server);
+    if(ssh_server) {
+        SAH_TRACEZ_INFO(ME, "ssh_server_stop ctrl");
+        amxp_proc_ctrl_t* dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
+        ssh_server->proc_ctrl_stopping = true;
+        ssh_server->proc_ctrl_restart = false;
+        retval = amxp_proc_ctrl_stop(dropbear_ctrl);
+    }
+    if((retval == 0) && status && *status) {
+        ssh_server_update_status(server, (void*) status);
+    }
+exit:
+    return retval;
+}
+
 static int ssh_server_disable(UNUSED amxd_object_t* templ,
                               amxd_object_t* server,
                               UNUSED void* priv) {
-    amxp_proc_ctrl_t* dropbear_ctrl = (amxp_proc_ctrl_t*) server->priv;
-    const char* status = (const char*) priv;
+    SAH_TRACEZ_INFO(ME, "proc stopped");
 
-    int retval = amxp_proc_ctrl_stop(dropbear_ctrl);
-    if(retval == 0) {
+    int retval = -1;
+    const char* status = NULL;
+    ssh_server_instance_t* ssh_server = NULL;
+    when_null(server, exit);
+    status = (const char*) priv;
+    ssh_server = (ssh_server_instance_t*) server->priv;
+    if(ssh_server) {
+        ssh_server_close_netmodel_queries(ssh_server);
+        retval = ssh_server_stop(NULL, server, NULL);
+    }
+    if((retval == 0) && status && *status) {
         ssh_server_update_status(server, status);
     }
-    return 0;
-}
-
-#define ssh_server_proc_stopped ssh_server_proc_disable
-static void ssh_server_proc_disable(const char* const event_name,
-                                    const amxc_var_t* const event_data,
-                                    UNUSED void* const priv) {
-    uint32_t pid = amxc_var_dyncast(uint32_t, event_data);
-    amxd_dm_t* dm = ssh_server_get_dm();
-    amxd_object_t* server = NULL;
-    const char* status = "Disabled";
-
-    if(strcmp(event_name, "proc:stopped") == 0) {
-        status = "Stopped";
-    }
-
-    server = amxd_dm_findf(dm, "SSH.Server.[ PID == %d ].", pid);
-    if(server != NULL) {
-        ssh_server_update_status(server, status);
-    }
-}
-
-int ssh_server_proc_initialize(amxd_object_t* templ,
-                               amxd_object_t* instance,
-                               void* priv) {
-    bool* is_enabled = (bool*) priv;
-    bool instance_enabled = false;
-    amxp_proc_ctrl_t* dropbear_ctrl = NULL;
-    int retval = 0;
-
-    if(instance->priv == NULL) {
-        retval = amxp_proc_ctrl_new(&dropbear_ctrl, dropbear_ctrl_build_cmd);
-        when_failed(retval, leave);
-
-        instance->priv = dropbear_ctrl;
-    }
-
-    instance_enabled = amxd_object_get_value(bool, instance, "Enable", NULL);
-    if(*is_enabled && instance_enabled) {
-        ssh_server_start(templ, instance, NULL);
-    }
-
-leave:
+exit:
     return retval;
 }
 
-void _print_event(const char* const event_name,
-                  const amxc_var_t* const event_data,
-                  UNUSED void* const priv) {
-    printf("Event received - %s\n", event_name);
-    if(event_data) {
-        printf("Signal data = \n");
-        fflush(stdout);
-        amxc_var_dump(event_data, STDOUT_FILENO);
+static void ssh_server_proc_disable(UNUSED const char* const event_name,
+                                    const amxc_var_t* const event_data,
+                                    UNUSED void* const priv) {
+    SAH_TRACEZ_INFO(ME, "proc disable");
+    uint32_t pid = 0;
+    amxd_dm_t* dm = NULL;
+    amxd_object_t* server = NULL;
+    const char* status = "Disabled";
+
+    when_null(event_data, exit);
+    pid = amxc_var_dyncast(uint32_t, event_data);
+    dm = ssh_server_get_dm();
+    SAH_TRACEZ_INFO(ME, "proc disabled: %d", pid);
+    server = amxd_dm_findf(dm, "SSH.Server.[ PID == %d ].", pid);
+    if(server != NULL) {
+        ssh_server_update_status(server, (void*) status);
+        ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
+        ssh_server->proc_ctrl_stopping = false;
+        ssh_server->proc_ctrl_restart = false;
     }
+exit:
+    return;
+}
+
+static void ssh_server_proc_stopped(UNUSED const char* const event_name,
+                                    const amxc_var_t* const event_data,
+                                    UNUSED void* const priv) {
+    SAH_TRACEZ_INFO(ME, "proc stopped");
+    uint32_t pid = 0;
+    amxd_dm_t* dm = NULL;
+    amxd_object_t* server = NULL;
+    const char* status = "Stopped";
+
+    when_null(event_data, exit);
+    pid = amxc_var_dyncast(uint32_t, event_data);
+    dm = ssh_server_get_dm();
+    SAH_TRACEZ_INFO(ME, "Dropbear instance stopped: %d", pid);
+    server = amxd_dm_findf(dm, "SSH.Server.[ PID == %d ].", pid);
+    if(server != NULL) {
+        SAH_TRACEZ_INFO(ME, "Running Instance");
+        ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
+        ssh_server->proc_ctrl_stopping = false;
+        if(ssh_server) {
+            if(!ssh_server->proc_ctrl_restart) {
+                ssh_server_update_status(server, (void*) status);
+            } else {
+                SAH_TRACEZ_INFO(ME, "restart dropbear for server");
+                amxc_var_t settings;
+                amxp_proc_ctrl_t* dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
+                uint32_t time = 0;
+                ssh_server->proc_ctrl_restart = false;
+                int retval = 0;
+
+                amxc_var_init(&settings);
+                ssh_server_fetch_settings(server, &settings);
+                time = amxd_object_get_value(uint32_t, server, "ActivationDuration", NULL);
+                retval = amxp_proc_ctrl_start(dropbear_ctrl, time, &settings);
+                if(retval == 0) {
+                    ssh_server_update_status(server, (void*) "Running");
+                    ssh_server_start_monitor();
+                } else {
+                    ssh_server_disable_fw_services(server);
+                    ssh_server_update_status(server, (void*) "Error");
+                }
+                amxc_var_clean(&settings);
+            }
+        }
+    }
+exit:
+    return;
+}
+
+void ipv4_luckyaddraddress_cb(UNUSED const char* sig_name,
+                              const amxc_var_t* data,
+                              void* priv) {
+    SAH_TRACEZ_INFO(ME, "ipv4_luckyaddraddress_cb");
+    ssh_server_instance_t* server = NULL;
+
+    when_null(data, exit);
+    when_null(priv, exit);
+    server = (ssh_server_instance_t*) priv;
+    if(server) {
+        const char* ipv4_addr = amxc_var_constcast(cstring_t, data);
+        SAH_TRACEZ_INFO(ME, "interface ipv4 addr: %s", ipv4_addr);
+        if((!ipv4_addr || !*ipv4_addr) && !server->ipv4_addr) {
+            return;
+        }
+        if(server->ipv4_addr || (!amxc_string_is_empty(&server->ipv6addr_str))) {
+            ssh_server_stop(NULL, server->object, NULL);
+            if(server->ipv4_addr) {
+                free(server->ipv4_addr);
+                server->ipv4_addr = NULL;
+            }
+        }
+        if((ipv4_addr && *ipv4_addr) || (!amxc_string_is_empty(&server->ipv6addr_str))) {
+            if(ipv4_addr && *ipv4_addr) {
+                server->ipv4_addr = strdup(ipv4_addr);
+            }
+            ssh_server_start(NULL, server->object, NULL);
+        }
+    }
+exit:
+    return;
+}
+
+void ipv6_getaddrs_cb(UNUSED const char* sig_name,
+                      const amxc_var_t* data,
+                      void* priv) {
+    SAH_TRACEZ_INFO(ME, "ipv6_getaddrs_cb");
+    ssh_server_instance_t* server = NULL;
+
+    when_null(data, exit);
+    when_null(priv, exit);
+    server = (ssh_server_instance_t*) priv;
+    if(server) {
+        amxc_string_t ipv6addr_str;
+        amxc_string_init(&ipv6addr_str, 0);
+        const amxc_llist_t* list = amxc_var_constcast(amxc_llist_t, data);
+        bool first = true;
+        amxc_llist_for_each(it, list) {
+            amxc_var_t* addrvar = amxc_var_from_llist_it(it);
+            const char* ipv6addr = GET_CHAR(addrvar, "Address");
+            if(first) {
+                amxc_string_append(&ipv6addr_str, ipv6addr, strlen(ipv6addr));
+                first = false;
+            } else {
+                amxc_string_appendf(&ipv6addr_str, ",%s", ipv6addr);
+            }
+        }
+        SAH_TRACEZ_INFO(ME, "ipv6str: %s", ipv6addr_str.buffer);
+        if(amxc_string_is_empty(&server->ipv6addr_str) &&
+           amxc_string_is_empty(&ipv6addr_str)) {
+            goto exit;
+        }
+        if(server->ipv4_addr ||
+           (!amxc_string_is_empty(&server->ipv6addr_str))) {
+            ssh_server_stop(NULL, server->object, NULL);
+            if(!amxc_string_is_empty(&server->ipv6addr_str)) {
+                amxc_string_clean(&server->ipv6addr_str);
+            }
+        }
+        if((server->ipv4_addr) ||
+           (!amxc_string_is_empty(&ipv6addr_str))) {
+            if(!amxc_string_is_empty(&ipv6addr_str)) {
+                amxc_string_copy(&server->ipv6addr_str, &ipv6addr_str);
+            }
+            ssh_server_start(NULL, server->object, NULL);
+        }
+        SAH_TRACEZ_INFO(ME, "server ipv6str: %s", server->ipv6addr_str.buffer);
+        amxc_string_clean(&ipv6addr_str);
+    }
+exit:
+    return;
+}
+
+static int ssh_server_create(ssh_server_instance_t** ssh_server,
+                             amxd_object_t* instance) {
+    SAH_TRACEZ_INFO(ME, "ssh_server_create");
+    int retval = -1;
+    *ssh_server = calloc(1, sizeof(ssh_server_instance_t));
+    when_null(*ssh_server, exit);
+    amxc_string_init(&(*ssh_server)->ipv6addr_str, 0);
+    (*ssh_server)->object = instance;
+    instance->priv = *ssh_server;
+    retval = amxp_proc_ctrl_new(&(*ssh_server)->proc_ctrl, dropbear_ctrl_build_cmd);
+    when_failed_trace(retval, exit, ERROR, "Can not create server control");
+exit:
+    return retval;
+}
+
+int ssh_server_initialize(UNUSED amxd_object_t* templ,
+                          amxd_object_t* instance,
+                          void* priv) {
+    SAH_TRACEZ_INFO(ME, "ssh_server_initialize instance:%s",
+                    amxd_object_get_name(instance, AMXD_OBJECT_NAMED));
+    int retval = -1;
+    bool* is_enabled = NULL;
+    bool instance_enabled = false;
+    ssh_server_instance_t* ssh_server = NULL;
+
+    when_null(instance, exit1);
+    when_null(priv, exit1);
+
+    if(instance->priv == NULL) {
+        retval = ssh_server_create(&ssh_server, instance);
+        when_failed(retval, error);
+    } else {
+        ssh_server = instance->priv;
+    }
+    is_enabled = (bool*) priv;
+    instance_enabled = amxd_object_get_value(bool, instance, "Enable", NULL);
+    retval = 0;
+    if(*is_enabled && instance_enabled) {
+        SAH_TRACEZ_INFO(ME, "enable instance");
+        char* intf = amxd_object_get_value(cstring_t, instance,
+                                           "Interface", NULL);
+        when_str_empty_trace(intf, exit2, ERROR,
+                             "try to enable ssh instance %s with empty interface",
+                             amxd_object_get_name(instance, AMXD_OBJECT_NAMED));
+        SAH_TRACEZ_INFO(ME, "open queries on intf: %s", intf);
+        ssh_server_update_status(instance, (void*) "Enabled");
+        retval = ssh_server_open_netmodel_queries(ssh_server, intf,
+                                                  ipv4_luckyaddraddress_cb,
+                                                  ipv6_getaddrs_cb);
+exit2:
+        free(intf);
+    }
+    if(retval == 0) {
+        return retval;
+    }
+error:
+    ssh_server_close_netmodel_queries(ssh_server);
+    ssh_server_update_status(instance, (void*) "Error");
+exit1:
+    return retval;
 }
 
 void _app_start(UNUSED const char* const event_name,
                 UNUSED const amxc_var_t* const event_data,
                 UNUSED void* const priv) {
+    SAH_TRACEZ_INFO(ME, "app_start");
     amxd_dm_t* dm = ssh_server_get_dm();
     amxd_object_t* ssh = amxd_dm_get_object(dm, "SSH");
-    amxd_object_t* servers = amxd_object_get_child(ssh, "Server");
-
     bool is_enabled = amxd_object_get_value(bool, ssh, "Enable", NULL);
+    bool start = true;
     amxc_var_t args;
     amxc_var_t ret;
-
     amxc_var_init(&args);
     amxc_var_init(&ret);
-
     amxp_sigmngr_add_signal(NULL, "proc:disable");
     amxp_sigmngr_add_signal(NULL, "proc:stopped");
-
     amxp_slot_connect(NULL, "proc:disable", NULL, ssh_server_proc_disable, NULL);
     amxp_slot_connect(NULL, "proc:stopped", NULL, ssh_server_proc_stopped, NULL);
-
-    amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
-    amxd_object_invoke_function(ssh, "load", &args, &ret);
-
-    amxd_object_for_all(servers, "*", ssh_server_proc_initialize, &is_enabled);
-
+    _ssh_server_authorized_keys_changed(NULL, NULL, &start);
+    amxd_object_t* servers = amxd_object_get_child(ssh, "Server");
+    amxd_object_for_all(servers, "*", ssh_server_initialize, &is_enabled);
     amxc_var_clean(&args);
     amxc_var_clean(&ret);
 }
@@ -200,80 +450,191 @@ void _app_start(UNUSED const char* const event_name,
 void _ssh_toggle(UNUSED const char* const event_name,
                  const amxc_var_t* const event_data,
                  UNUSED void* const priv) {
-    amxd_object_t* ssh = amxd_dm_signal_get_object(ssh_server_get_dm(), event_data);
-    amxd_object_t* servers = amxd_object_get_child(ssh, "Server");
-    bool enable = GETP_BOOL(event_data, "parameters.Enable.to");
-    amxd_instance_cb_t fn = ssh_server_disable;
-    const char* filter = "[Status == 'Running'].";
-    const char* status = "Stopped";
+    SAH_TRACEZ_INFO(ME, "ssh_toogle");
+    amxd_object_t* ssh = NULL;
 
-    if(enable) {
-        fn = ssh_server_enable;
-        filter = "[Enable == true].";
-        status = NULL;
+    when_null(event_data, exit);
+    ssh = amxd_dm_signal_get_object(ssh_server_get_dm(), event_data);
+    if(ssh) {
+        bool enable = GETP_BOOL(event_data, "parameters.Enable.to");
+        amxd_instance_cb_t fn = ssh_server_stop;
+        const char* filter = "[Status != 'Stopped'].";
+        const char* status = "Stopped";
+        amxd_object_t* servers = NULL;
+        if(enable) {
+            fn = ssh_server_enable;
+            filter = "[Enable == true].";
+            status = NULL;
+            ssh_update_status(ssh, "Enabled");
+        } else {
+            ssh_update_status(ssh, "Disabled");
+        }
+        servers = amxd_object_get_child(ssh, "Server");
+        amxd_object_for_all(servers, filter, fn, (void*) status);
     }
-
-    amxd_object_for_all(servers, filter, fn, (void*) status);
+exit:
     return;
 }
 
 void _ssh_server_added(UNUSED const char* const event_name,
                        const amxc_var_t* const event_data,
                        UNUSED void* const priv) {
-    amxd_object_t* ssh_servers = amxd_dm_signal_get_object(ssh_server_get_dm(), event_data);
-    amxd_object_t* ssh = amxd_object_get_parent(ssh_servers);
-    amxd_object_t* server = NULL;
-    uint32_t index = GET_UINT32(event_data, "index");
-    bool is_enabled = amxd_object_get_value(bool, ssh, "Enable", NULL);
+    SAH_TRACEZ_INFO(ME, "_ssh_server_added");
+    amxd_object_t* ssh_servers = NULL;
 
-    server = amxd_object_get_instance(ssh_servers, NULL, index);
-    if(server != NULL) {
-        ssh_server_proc_initialize(ssh_servers, server, &is_enabled);
+    when_null(event_data, exit);
+    ssh_servers = amxd_dm_signal_get_object(ssh_server_get_dm(), event_data);
+    if(ssh_servers) {
+        amxd_object_t* ssh = amxd_object_get_parent(ssh_servers);
+        amxd_object_t* server = NULL;
+        uint32_t index = GET_UINT32(event_data, "index");
+        bool is_enabled = amxd_object_get_value(bool, ssh, "Enable", NULL);
+        server = amxd_object_get_instance(ssh_servers, NULL, index);
+        if(server != NULL) {
+            ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
+            if(!ssh_server) {
+                ssh_server_initialize(ssh_servers, server, &is_enabled);
+            }
+        }
     }
+exit:
+    return;
 }
 
 void _ssh_server_enable_changed(UNUSED const char* const event_name,
                                 const amxc_var_t* const event_data,
                                 UNUSED void* const priv) {
-    amxd_object_t* server = amxd_dm_signal_get_object(ssh_server_get_dm(), event_data);
-    amxd_object_t* ssh_servers = amxd_object_get_parent(server);
-    amxd_object_t* ssh = amxd_object_get_parent(ssh_servers);
-    bool server_is_enabled = GETP_BOOL(event_data, "parameters.Enable.to");
-    bool ssh_is_enabled = amxd_object_get_value(bool, ssh, "Enable", NULL);
+    SAH_TRACEZ_INFO(ME, "ssh_server_enable_changed");
+    amxd_object_t* server = NULL;
 
-    if((server != NULL) && ssh_is_enabled) {
-        if(server_is_enabled) {
-            ssh_server_enable(ssh_servers, server, NULL);
-        } else {
-            ssh_server_disable(ssh_servers, server, (void*) "Disabled");
+    when_null(event_data, exit);
+    server = amxd_dm_signal_get_object(ssh_server_get_dm(), event_data);
+    if(server) {
+        amxd_object_t* ssh_servers = amxd_object_get_parent(server);
+        amxd_object_t* ssh = amxd_object_get_parent(ssh_servers);
+        bool server_is_enabled = GETP_BOOL(event_data, "parameters.Enable.to");
+        bool ssh_is_enabled = amxd_object_get_value(bool, ssh, "Enable", NULL);
+        if(ssh_is_enabled) {
+            if(server_is_enabled) {
+                SAH_TRACEZ_INFO(ME, "server enable");
+                ssh_server_enable(NULL, server, NULL);
+            } else {
+                SAH_TRACEZ_INFO(ME, "server disable");
+                ssh_server_disable(NULL, server, (void*) "Disabled");
+            }
         }
     }
+exit:
+    return;
 }
 
 void _ssh_server_duration_changed(UNUSED const char* const event_name,
                                   const amxc_var_t* const event_data,
                                   UNUSED void* const priv) {
-    amxd_object_t* server = amxd_dm_signal_get_object(ssh_server_get_dm(), event_data);
-    uint32_t time = GETP_UINT32(event_data, "parameters.ActivationDuration.to");
-
-    if(server != NULL) {
-        amxp_proc_ctrl_t* dropbear_ctrl = (amxp_proc_ctrl_t*) server->priv;
-        amxp_proc_ctrl_set_active_duration(dropbear_ctrl, time);
+    SAH_TRACEZ_INFO(ME, "ssh_server_duration_changed");
+    amxd_object_t* server = NULL;
+    when_null(event_data, exit);
+    server = amxd_dm_signal_get_object(ssh_server_get_dm(), event_data);
+    if(server) {
+        uint32_t time = GETP_UINT32(event_data, "parameters.ActivationDuration.to");
+        ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
+        SAH_TRACEZ_INFO(ME, "ssh_server_duration_changed: duration: %d", time);
+        if(ssh_server) {
+            amxp_proc_ctrl_t* dropbear_ctrl = ssh_server->proc_ctrl;
+            if(dropbear_ctrl) {
+                amxp_proc_ctrl_set_active_duration(dropbear_ctrl, time);
+            }
+        }
     }
+exit:
+    return;
+}
+void _ssh_server_interface_changed(UNUSED const char* const event_name,
+                                   const amxc_var_t* const event_data,
+                                   UNUSED void* const priv) {
+    SAH_TRACEZ_INFO(ME, "ssh_server_interface_changed");
+    amxc_var_t* config = NULL;
+
+    when_null(event_data, exit);
+    config = ssh_server_get_config();
+    if(GETP_BOOL(config, "ssh-server.auto-restart")) {
+        amxd_object_t* server = amxd_dm_signal_get_object(ssh_server_get_dm(), event_data);
+        if(server) {
+            amxd_object_t* ssh_servers = amxd_object_get_parent(server);
+            amxd_object_t* ssh = amxd_object_get_parent(ssh_servers);
+            bool ssh_is_enabled = amxd_object_get_value(bool, ssh, "Enable", NULL);
+            bool server_enable = amxd_object_get_value(bool, server, "Enable", NULL);
+            if(ssh_is_enabled) {
+                if(server_enable) {
+                    SAH_TRACEZ_INFO(ME, "server enable");
+                    char* status = amxd_object_get_value(cstring_t, server, "Status", NULL);
+                    if(strcmp(status, "Disabled")) {
+                        ssh_server_disable(NULL, server, NULL);
+                    }
+                    ssh_server_enable(NULL, server, NULL);
+                    free(status);
+                }
+            }
+        }
+    }
+exit:
+    return;
 }
 
 void _ssh_server_settings_changed(UNUSED const char* const event_name,
                                   const amxc_var_t* const event_data,
                                   UNUSED void* const priv) {
-    amxd_object_t* server = amxd_dm_signal_get_object(ssh_server_get_dm(), event_data);
-    char* status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    amxc_var_t* config = ssh_server_get_config();
+    SAH_TRACEZ_INFO(ME, "ssh_server_settings_changed");
+    amxc_var_t* config = NULL;
 
+    when_null(event_data, exit);
+    config = ssh_server_get_config();
     if(GETP_BOOL(config, "ssh-server.auto-restart")) {
-        if((status != NULL) && (strcmp(status, "Running") == 0)) {
-            ssh_server_stop(NULL, server, (void*) "Stopped");
-            ssh_server_start(NULL, server, NULL);
+        amxd_object_t* server = amxd_dm_signal_get_object(ssh_server_get_dm(), event_data);
+        if(server != NULL) {
+            amxd_object_t* ssh_servers = amxd_object_get_parent(server);
+            amxd_object_t* ssh = amxd_object_get_parent(ssh_servers);
+            bool ssh_is_enabled = amxd_object_get_value(bool, ssh, "Enable", NULL);
+            char* status = amxd_object_get_value(cstring_t, server, "Status", NULL);
+            bool server_enable = amxd_object_get_value(bool, server, "Enable", NULL);
+            if(ssh_is_enabled) {
+                if(server_enable) {
+                    SAH_TRACEZ_INFO(ME, "server enable");
+                    if((strcmp(status, "Running") == 0)) {
+                        ssh_server_stop(NULL, server, NULL);
+                        ssh_server_start(NULL, server, NULL);
+                    } else {
+                        if(strcmp(status, "Disabled")) {
+                            ssh_server_disable(NULL, server, NULL);
+                        }
+                        ssh_server_enable(NULL, server, NULL);
+                    }
+                }
+            }
+            free(status);
         }
     }
-    free(status);
+exit:
+    return;
+}
+
+void _ssh_server_authorized_keys_changed(UNUSED const char* const event_name,
+                                         UNUSED const amxc_var_t* const event_data,
+                                         void* const priv) {
+    SAH_TRACEZ_INFO(ME, "ssh_server_authorized_keys_updated");
+    const bool* start = (const bool*) priv;
+    amxd_object_t* root = amxd_dm_get_root(ssh_server_get_dm());
+    amxd_object_t* obj = NULL;
+
+    obj = amxd_object_findf(root, "SSH.Server.");
+    when_null(obj, exit);
+    if((start == NULL) || (*start == false)) {
+        amxd_object_for_all(obj, "[Status != 'Disabled'].", ssh_server_disable, NULL);
+    }
+    ssh_handle_authorized_keys_changed(obj);
+    if((start == NULL) || (*start == false)) {
+        amxd_object_for_all(obj, "[Enable == true].", ssh_server_enable, NULL);
+    }
+exit:
+    return;
 }

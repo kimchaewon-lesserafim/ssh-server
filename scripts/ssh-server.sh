@@ -2,12 +2,14 @@
 
 case $1 in
     start|boot)
-        mkdir -p /etc/config/ssh-server/
-	ssh_server -D
+        if [ ! -d /etc/config/ssh_server ]; then
+            mkdir -p /etc/config/ssh_server/odl
+        fi
+	ssh_server -D /etc/amx/ssh_server/ssh_server.odl
         ;;
     stop)
-        if [ -f /var/run/ssh-server.pid ]; then
-            kill `cat /var/run/ssh-server.pid`
+        if [ -f /var/run/ssh_server.pid ]; then
+            kill `cat /var/run/ssh_server.pid`
         fi
         ;;
     debuginfo)

@@ -1,36 +1,170 @@
 %define {
+    /**
+     * Properties for SSH Service
+     * @version 1.0
+     */
     %persistent object SSH {
 
+        /**
+         * Enables or disables the SSH Service.
+         * @version 1.0
+         */
         %persistent bool Enable = true;
 
-        void load(%in bool reset = true);
-        void save();
+        /**
+         * The status of the SSH Service.
+         * Enumeration of: Disabled, Enabled, Error.
+         * @version 1.0
+         */
+        %read-only string Status = "Enabled" {
+            on action validate call check_enum
+                [ "Disabled", "Enabled", "Error" ];
+        }
 
+        /**
+         * Table of the SSH Servers
+         * @version 1.0
+         */
         %persistent object Server[] {
+            counted with ServerNumberOfEntries;
             on action destroy call cleanup_server;
 
-            %unique %key string Alias;
-
-            %read-only string Status = "Disabled" {
-                on action validate call check_enum
-                    [ "Disabled", "Running", "Stopped", "Error" ];
+            /**
+             * A non-volatile unique key used to reference this instance.
+             * @version 1.0
+             */
+            %unique %key string Alias {
+                    on action validate call check_maximum_length 64;
             }
 
+            /**
+             * Enables or disables this server.
+             * @version 1.0
+             */
             %persistent bool Enable = false;
-            
+
+            /**
+             * The status of this entry.
+             * Enumeration of: Disabled, Enabled, Running, Stopped, Error.
+             * @version 1.0
+             */
+            %read-only string Status = "Disabled" {
+                on action validate call check_enum
+                    [ "Disabled", "Enabled", "Running", "Stopped", "Error" ];
+            }
+
+            /**
+             * Interface on which the server is listening for SSH remote login requests 
+             * @version 1.0
+             */
+            %persistent string Interface;
+
+            /**
+             * Port on which the server is listening for SSH remote login requests
+             * @version 1.0
+             */
+            %persistent uint32 Port = 22;
+         
+            /**
+             * SSH client may or may not login as root 
+             * @version 1.0
+             */ 
             %persistent bool AllowRootLogin = true;
+
+            /**
+             * SSH Client may or may not login with a password 
+             * @version 1.0
+             */
             %persistent bool AllowPasswordLogin = true;
+
+            /**
+             * SSH Client may or may not login as root with a password
+             * @version 1.0
+             */
             %persistent bool AllowRootPasswordLogin = false;
-            
+
+            /**
+             * Maximum authentication tries allowed before disconnect 
+             * @version 1.0
+             */
+            %persistent uint32 MaxAuthTries = 10; 
+
+            /**
+             * AuthorizedKey table
+             * Used to allow remote login with a key (eg: rsa) instead of a password  
+             * @version 1.0
+             */
+            %persistent object AuthorizedKey[] {
+                counted with AuthorizedKeyNumberOfEntries;
+
+                /**
+                 * A non-volatile unique key used to reference this instance.
+                 * @version 1.0
+                 */
+                %unique %key string Alias;
+
+                /**
+                 * public key used for authentication (OpenSSH format) 
+                 * @version 1.0
+                 */
+                persistent string Key;
+            }
+
+            /**
+             * Used by the firewall to restrict access to the list of IPv4 prefixes 
+             * @version 1.0
+             */
+            %persistent csv_string IPv4AllowedSourcePrefix = "";
+    
+            /**
+             * Allow or not allow to configure an empty IPv4AllowedSourcePrefix list 
+             * @version 1.0
+             */
+            %persistent bool IPv4AllowEmptySourcePrefix = true;
+
+            /**
+             * Used by the firewall to restrict access to the list of IPv6 prefixes 
+             * @version 1.0
+             */
+            %persistent csv_string Ipv6AllowedSourcePrefix = "";
+
+            /**
+             * Allow or not allow to configure an empty IPv6AllowedSourcePrefix list
+             * @version 1.0
+             */
+            %persistent bool IPv6AllowEmptySourcePrefix = true;
+
+            /**
+             * Server will be disabled after the ActivationDuration elapses
+             * Configuration done in minutes
+             * Default is 0. Means activation is endless
+             * @version 1.0
+             */
             %persistent uint32 ActivationDuration = 0;
+
+            /**
+             * Activation date
+             * Indicates when the server has been enabled
+             * @version 1.0
+             */
             %read-only datetime ActivationDate;
             
-            %persistent uint32 Port = 22;
-            %persistent string SourcePrefix = "";
-
+            /**
+             * Current PID of the server instance 
+             * @version 1.0
+             */
             %read-only uint32 PID = 0;
+
+            /**
+             * Number of SSH currently logged in 
+             * @version 1.0
+             */
             %read-only uint32 ActiveSessions = 0;
 
+            /**
+             * close SSH sessions 
+             * @version 1.0
+             */
             uint32 close_sessions();
         }
     }
@@ -46,14 +180,22 @@
         filter 'path == "SSH.Server."';
 
     on event "dm:object-changed" call ssh_server_enable_changed
-        filter 'path matches "SSH\.Server\.[0-9]+\." && 
+        filter 'path matches "SSH\.Server\.[0-9]+\.$" && 
                 contains("parameters.Enable")';
 
     on event "dm:object-changed" call ssh_server_duration_changed
-        filter 'path matches "SSH\.Server\.[0-9]+\." && 
+        filter 'path matches "SSH\.Server\.[0-9]+\.$" && 
                 contains("parameters.ActivationDuration")';
-
+    on event "dm:object-changed" call ssh_server_interface_changed
+        filter 'path matches "SSH\.Server\.[0-9]+\.$" &&
+                contains("parameters.Interface")';
     on event "dm:object-changed" call ssh_server_settings_changed
-        filter 'path matches "SSH\.Server\.[0-9]+\." && 
-                (contains("parameters.AllowRootLogin") || contains("parameters.AllowRootPasswordLogin") || contains("parameters.AllowPasswordlogin") || contains("parameters.Port") )';
+        filter 'path matches "SSH\.Server\.[0-9]+\.$" && 
+                (contains("parameters.MaxAuthTries") || contains("parameters.AllowRootPasswordLogin") || contains("parameters.AllowRootLogin") || contains("parameters.AllowPasswordlogin") || contains("parameters.Port") || contains("parameters.IPv4AllowedSourcePrefix") || contains("parameters.Ipv6AllowedSourcePrefix") || contains("parameters.IPv4AllowEmptySourcePrefix") || contains("parameters.IPv6AllowEmptySourcePrefix") )';
+    on event "dm:instance-added" call ssh_server_authorized_keys_changed
+        filter 'path matches "SSH\.Server\.[0-9]+\.AuthorizedKey\.$"';
+    on event "dm:instance-removed" call ssh_server_authorized_keys_changed
+        filter 'path matches "SSH\.Server\.[0-9]+\.AuthorizedKey\.$"';
+    on event "dm:object-changed" call ssh_server_authorized_keys_changed
+        filter 'path matches "SSH\.Server\.[0-9]+\.AuthorizedKey\.[0-9]+\.$"'; 
 }

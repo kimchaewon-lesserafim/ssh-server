@@ -21,9 +21,10 @@ OBJECTS = $(addprefix $(OBJDIR)/,$(notdir $(SOURCES:.c=.o)))
 CFLAGS += -Werror -Wall -Wextra \
           -Wformat=2 -Wshadow \
           -Wwrite-strings -Wredundant-decls \
-		  -Wpedantic -Wmissing-declarations -Wno-attributes \
-		  -Wno-format-nonliteral \
-		  -fPIC -g3 $(addprefix -I ,$(INCDIRS))
+          -Wmissing-declarations -Wno-attributes \
+          -Wno-format-nonliteral \
+          -fPIC -g3 $(addprefix -I ,$(INCDIRS)) \
+          -DSAHTRACES_ENABLED -DSAHTRACES_LEVEL=500
 
 ifeq ($(CC_NAME),g++)
     CFLAGS += -std=c++2a
@@ -32,7 +33,7 @@ else
 endif
 
 LDFLAGS += -shared -fPIC $(STAGING_LIBDIR) \
-           -lamxc -lamxp -lamxd -lamxo
+           -lamxb -lamxc -lamxp -lamxd -lamxo -lamxm -lnetmodel -lsahtrace
 
 # targets
 all: $(TARGET_SO)

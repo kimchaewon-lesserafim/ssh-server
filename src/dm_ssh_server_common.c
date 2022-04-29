@@ -68,12 +68,12 @@ typedef struct _setting_map {
 void ssh_server_fetch_settings(amxd_object_t* instance, amxc_var_t* settings) {
     amxc_var_t data;
     setting_map_t mapper[] = {
-        { "AllowPasswordLogin", CFG_ALLOW_PWD_LOGIN },
-        { "AllowRootLogin", CFG_ALLOW_ROOT_LOGIN },
-        { "AllowRootPasswordLogin", CFG_ALLOW_ROOT_PWD_LOGIN },
-        { "Port", CFG_PORT },
-        { "SourcePrefix", CFG_ADDRESS },
-        { NULL, NULL }
+        {"AllowPasswordLogin", CFG_ALLOW_PWD_LOGIN},
+        {"AllowRootLogin", CFG_ALLOW_ROOT_LOGIN},
+        {"AllowRootPasswordLogin", CFG_ALLOW_ROOT_PWD_LOGIN},
+        {"MaxAuthTries", CFG_MAX_AUTH_TRIES},
+        {"Port", CFG_PORT},
+        {NULL, NULL}
     };
 
     amxc_var_init(&data);
@@ -84,6 +84,26 @@ void ssh_server_fetch_settings(amxd_object_t* instance, amxc_var_t* settings) {
         amxc_var_t* setting = GET_ARG(&data, mapper[i].param_name);
         amxc_var_set_key(settings, mapper[i].setting_name, setting, AMXC_VAR_FLAG_DEFAULT);
     }
+    amxc_var_t* ip_list;
+    ip_list = amxc_var_add_key(amxc_llist_t, settings, CFG_ADDRESS, NULL);
 
+    ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) instance->priv;
+    if(ssh_server->ipv4_addr) {
+        amxc_var_add(cstring_t, ip_list, ssh_server->ipv4_addr);
+    }
+    if(!amxc_string_is_empty(&ssh_server->ipv6addr_str)) {
+        amxc_llist_t list;
+        amxc_llist_init(&list);
+        amxc_string_split_to_llist(&ssh_server->ipv6addr_str,
+                                   &list,
+                                   ',');
+        amxc_llist_for_each(it, &list) {
+            amxc_string_t* part = amxc_string_from_llist_it(it);
+            const char* txt_part = amxc_string_get(part, 0);
+            amxc_var_add(cstring_t, ip_list, txt_part);
+        }
+        amxc_llist_clean(&list, amxc_string_list_it_free);
+    }
     amxc_var_clean(&data);
 }
+

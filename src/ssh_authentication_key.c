@@ -73,9 +73,7 @@
 
 #include "dm_ssh_server.h"
 
-// sop dropbear version #define AUTHORIZED_KEY "/root/.ssh/authorized_keys"
 #define AUTHORIZED_KEY "/etc/dropbear/authorized_keys"
-
 static int add_server_authkeys_to_file(amxd_object_t* obj, FILE* keyfile) {
     int retval = -1;
     SAH_TRACEZ_INFO(ME, "add_server_authkeys_to_file for server: %s", amxd_object_get_name(obj, AMXD_OBJECT_NAMED));

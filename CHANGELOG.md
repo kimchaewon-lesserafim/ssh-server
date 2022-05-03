@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.2.0 - 2022-05-03(13:05:06 +0000)
+
+### Other
+
+- [amx][SSH Server plugin] Integrate amx SSH server on SOP
+
 ## Release v0.1.0 - 2022-04-29(08:23:12 +0000)
 
 ### Fixes

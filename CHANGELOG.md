@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.0 - 2022-05-18(07:44:31 +0000)
+
+### Other
+
+- [amx][ssh-server] Integration of SSH Server plugin in prplOs
+
 ## Release v0.2.0 - 2022-05-03(13:05:06 +0000)
 
 ### Other

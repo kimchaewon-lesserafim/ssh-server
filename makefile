@@ -21,9 +21,11 @@ endef
 # targets
 all:
 	$(MAKE) -C src all
+	$(MAKE) -C odl all
 
 clean:
 	$(MAKE) -C src clean
+	$(MAKE) -C odl clean
 
 install: all
 	$(INSTALL) -D -p -m 0644 odl/ssh_server.odl $(DEST)/etc/amx/ssh_server/ssh_server.odl

@@ -220,7 +220,7 @@ static void ssh_server_proc_disable(UNUSED const char* const event_name,
     pid = amxc_var_dyncast(uint32_t, event_data);
     dm = ssh_server_get_dm();
     SAH_TRACEZ_INFO(ME, "proc disabled: %d", pid);
-    server = amxd_dm_findf(dm, "SSH.Server.[ PID == %d ].", pid);
+    server = amxd_dm_findf(dm, "%sSSH.Server.[ PID == %d ].", ssh_server_get_vendor_prefix(), pid);
     if(server != NULL) {
         ssh_server_update_status(server, (void*) status);
         ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
@@ -244,7 +244,7 @@ static void ssh_server_proc_stopped(UNUSED const char* const event_name,
     pid = amxc_var_dyncast(uint32_t, event_data);
     dm = ssh_server_get_dm();
     SAH_TRACEZ_INFO(ME, "Dropbear instance stopped: %d", pid);
-    server = amxd_dm_findf(dm, "SSH.Server.[ PID == %d ].", pid);
+    server = amxd_dm_findf(dm, "%sSSH.Server.[ PID == %d ].", ssh_server_get_vendor_prefix(), pid);
     if(server != NULL) {
         SAH_TRACEZ_INFO(ME, "Running Instance");
         ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
@@ -626,7 +626,7 @@ void _ssh_server_authorized_keys_changed(UNUSED const char* const event_name,
     amxd_object_t* root = amxd_dm_get_root(ssh_server_get_dm());
     amxd_object_t* obj = NULL;
 
-    obj = amxd_object_findf(root, "SSH.Server.");
+    obj = amxd_object_findf(root, "%sSSH.Server.", ssh_server_get_vendor_prefix());
     when_null(obj, exit);
     if((start == NULL) || (*start == false)) {
         amxd_object_for_all(obj, "[Status != 'Disabled'].", ssh_server_disable, NULL);

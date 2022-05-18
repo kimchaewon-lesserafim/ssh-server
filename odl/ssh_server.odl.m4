@@ -57,13 +57,12 @@
 ** POSSIBILITY OF SUCH DAMAGE.
 **
 ****************************************************************************/
-
 %config {
     name = "ssh_server";
     storage-type = "odl";
     storage-path = "${rw_data_path}/${name}";
     import-dbg = true;
-
+    prefix_ = "X_PRPL-COM_";
     odl = {
         load-dm-events = false,
         dm-load = true,

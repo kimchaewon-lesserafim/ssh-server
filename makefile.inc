@@ -39,3 +39,9 @@ INITDIR ?= /etc/init.d
 ACLDIR ?= /etc/acl
 DOCDIR ?= $(PREFIX)share/doc/ssh-server
 PROCMONDIR ?= $(PREFIX)lib/processmonitor/scripts
+
+# default config options
+CONFIG_SAH_AMX_SSH_SERVER_ORDER ?= 80
+
+# default config options
+CONFIG_SAH_AMX_SSH_SERVER_SOP ?= n

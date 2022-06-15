@@ -429,7 +429,7 @@ void _app_start(UNUSED const char* const event_name,
                 UNUSED void* const priv) {
     SAH_TRACEZ_INFO(ME, "app_start");
     amxd_dm_t* dm = ssh_server_get_dm();
-    amxd_object_t* ssh = amxd_dm_get_object(dm, "SSH");
+    amxd_object_t* ssh = amxd_dm_findf(dm, "%sSSH", ssh_server_get_vendor_prefix());
     bool is_enabled = amxd_object_get_value(bool, ssh, "Enable", NULL);
     bool start = true;
     amxc_var_t args;

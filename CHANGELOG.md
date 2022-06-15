@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.2 - 2022-06-15(09:53:53 +0000)
+
+### Fixes
+
+- refused ssh connection after reboot
+
 ## Release v0.3.1 - 2022-05-19(12:38:31 +0000)
 
 ### Fixes

@@ -2,12 +2,16 @@
     object '${prefix_}SSH' {
         object Server {
             instance add("lan") {
+                parameter Enable = true;
                 parameter Interface = "Device.IP.Interface.3.";
-                parameter Port = 23;
+                parameter Port = 22;
+                parameter AllowPasswordLogin = true;
+                parameter AllowRootLogin = true;
+                parameter AllowRootPasswordLogin = true;
             }
             instance add("wan") {
                 parameter Interface = "Device.IP.Interface.2.";
-                parameter Port =23;
+                parameter Port =22;
                 parameter AllowPasswordLogin = false; 
             }
         }

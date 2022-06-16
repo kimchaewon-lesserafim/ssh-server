@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.3 - 2022-06-16(06:47:05 +0000)
+
+### Changes
+
+- Set ssh-server as default
+
 ## Release v0.3.2 - 2022-06-15(09:53:53 +0000)
 
 ### Fixes

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.4 - 2022-06-20(12:36:07 +0000)
+
+### Other
+
+- [PRPLoS] Reduce logging during start up.
+
 ## Release v0.3.3 - 2022-06-16(06:47:05 +0000)
 
 ### Changes

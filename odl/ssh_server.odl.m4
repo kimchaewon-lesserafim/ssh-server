@@ -61,7 +61,6 @@
     name = "ssh_server";
     storage-type = "odl";
     storage-path = "${rw_data_path}/${name}";
-    import-dbg = true;
     prefix_ = "X_PRPL-COM_";
     odl = {
         load-dm-events = false,
@@ -87,11 +86,11 @@
     // SAHTRACE
     sahtrace = {
         type = "syslog",
-        level = 500
+        level = 200
     };
 
     trace-zones = {
-         "sshserver" = 500
+         "sshserver" = 200
     }; 
 
     // Application settings

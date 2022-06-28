@@ -114,10 +114,10 @@ int dropbear_ctrl_build_cmd(amxc_array_t* cmd, amxc_var_t* settings) {
             amxc_string_init(&port_cfg, 0);
             amxc_var_t* var_ip = amxc_var_from_llist_it(it);
             const char* ip = amxc_var_constcast(cstring_t, var_ip);
-            SAH_TRACEZ_ERROR(ME, "ip:%s port:%d", ip, port);
+            SAH_TRACEZ_INFO(ME, "ip:%s port:%d", ip, port);
             amxc_string_setf(&port_cfg, "-p%s:%d", ip, port);
             amxc_array_append_data(cmd, strdup(port_cfg.buffer));
-            SAH_TRACEZ_ERROR(ME, "port arg: %s", port_cfg.buffer);
+            SAH_TRACEZ_INFO(ME, "port arg: %s", port_cfg.buffer);
             amxc_string_clean(&port_cfg);
         }
     }

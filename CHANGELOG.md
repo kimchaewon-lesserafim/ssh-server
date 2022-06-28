@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.5 - 2022-06-28(06:40:28 +0000)
+
+### Other
+
+- reduce log level of debug statements
+
 ## Release v0.3.4 - 2022-06-20(12:36:07 +0000)
 
 ### Other

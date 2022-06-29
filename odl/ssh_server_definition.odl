@@ -191,7 +191,7 @@
                 contains("parameters.Interface")';
     on event "dm:object-changed" call ssh_server_settings_changed
         filter 'path matches "${prefix_}SSH\.Server\.[0-9]+\.$" && 
-                (contains("parameters.MaxAuthTries") || contains("parameters.AllowRootPasswordLogin") || contains("parameters.AllowRootLogin") || contains("parameters.AllowPasswordlogin") || contains("parameters.Port") || contains("parameters.IPv4AllowedSourcePrefix") || contains("parameters.Ipv6AllowedSourcePrefix") || contains("parameters.IPv4AllowEmptySourcePrefix") || contains("parameters.IPv6AllowEmptySourcePrefix") )';
+                (contains("parameters.MaxAuthTries") || contains("parameters.AllowRootPasswordLogin") || contains("parameters.AllowRootLogin") || contains("parameters.AllowPasswordLogin") || contains("parameters.Port") || contains("parameters.IPv4AllowedSourcePrefix") || contains("parameters.Ipv6AllowedSourcePrefix") || contains("parameters.IPv4AllowEmptySourcePrefix") || contains("parameters.IPv6AllowEmptySourcePrefix") )';
     on event "dm:instance-added" call ssh_server_authorized_keys_changed
         filter 'path matches "${prefix_}SSH\.Server\.[0-9]+\.AuthorizedKey\.$"';
     on event "dm:instance-removed" call ssh_server_authorized_keys_changed

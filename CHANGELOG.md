@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.6 - 2022-06-30(08:24:29 +0000)
+
+### Fixes
+
+- [ssh-server] Remote SSH not working
+
 ## Release v0.3.5 - 2022-06-28(06:40:28 +0000)
 
 ### Other

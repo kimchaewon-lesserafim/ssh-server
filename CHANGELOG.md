@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.7 - 2022-07-29(14:48:34 +0000)
+
+### Fixes
+
+- Wait for Firewall. before dynamically setting firewall rules
+
 ## Release v0.3.6 - 2022-06-30(08:24:29 +0000)
 
 ### Fixes

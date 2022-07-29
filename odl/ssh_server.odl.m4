@@ -106,6 +106,8 @@
 
 import "${name}.so" as "${name}";
 
+requires "Firewall.";
+
 #include "mod_sahtrace.odl";
 
 include "${definition_file}";

@@ -5,6 +5,7 @@ case $1 in
         if [ ! -d /etc/config/ssh_server ]; then
             mkdir -p /etc/config/ssh_server/odl
         fi
+        $(. /etc/init.d/dropbear && hk_generate_as_needed)
 	ssh_server -D /etc/amx/ssh_server/ssh_server.odl
         ;;
     stop)

@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.8 - 2022-08-19(12:15:41 +0000)
+
+### Fixes
+
+- Call dropbear `hk_generate_as_needed` at boot
+
+### Other
+
+- Opensource component
+
 ## Release v0.3.7 - 2022-07-29(14:48:34 +0000)
 
 ### Fixes

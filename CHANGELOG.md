@@ -95,9 +95,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### New
 
 - Initial release
-  - launch and stop dropbear
-  - monitor dropbear child processes (sessions)
-  - data model dropbear configuration  parameters
-  - data model dropbear status parameters
-
+- launch and stop dropbear
+- monitor dropbear child processes (sessions)
+- data model dropbear configuration  parameters
+- data model dropbear status parameters
 

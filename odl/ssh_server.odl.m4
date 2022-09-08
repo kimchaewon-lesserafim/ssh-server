@@ -61,7 +61,7 @@
     name = "ssh_server";
     storage-type = "odl";
     storage-path = "${rw_data_path}/${name}";
-    prefix_ = "X_PRPL-COM_";
+    prefix_ = "";
     odl = {
         load-dm-events = false,
         dm-load = true,

@@ -3,7 +3,7 @@
      * Properties for SSH Service
      * @version 1.0
      */
-    %persistent object '${prefix_}SSH' {
+    %persistent object SSH {
 
         /**
          * Enables or disables the SSH Service.
@@ -174,28 +174,28 @@
     on event "app:start" call app_start;
 
     on event "dm:object-changed" call ssh_toggle
-        filter 'path == "${prefix_}SSH." && contains("parameters.Enable")';
+        filter 'path == "SSH." && contains("parameters.Enable")';
 
     on event "dm:instance-added" call ssh_server_added
-        filter 'path == "${prefix_}SSH.Server."';
+        filter 'path == "SSH.Server."';
 
     on event "dm:object-changed" call ssh_server_enable_changed
-        filter 'path matches "${prefix_}SSH\.Server\.[0-9]+\.$" && 
+        filter 'path matches "SSH\.Server\.[0-9]+\.$" && 
                 contains("parameters.Enable")';
 
     on event "dm:object-changed" call ssh_server_duration_changed
-        filter 'path matches "${prefix_}SSH\.Server\.[0-9]+\.$" && 
+        filter 'path matches "SSH\.Server\.[0-9]+\.$" && 
                 contains("parameters.ActivationDuration")';
     on event "dm:object-changed" call ssh_server_interface_changed
-        filter 'path matches "${prefix_}SSH\.Server\.[0-9]+\.$" &&
+        filter 'path matches "SSH\.Server\.[0-9]+\.$" &&
                 contains("parameters.Interface")';
     on event "dm:object-changed" call ssh_server_settings_changed
-        filter 'path matches "${prefix_}SSH\.Server\.[0-9]+\.$" && 
+        filter 'path matches "SSH\.Server\.[0-9]+\.$" && 
                 (contains("parameters.MaxAuthTries") || contains("parameters.AllowRootPasswordLogin") || contains("parameters.AllowRootLogin") || contains("parameters.AllowPasswordLogin") || contains("parameters.Port") || contains("parameters.IPv4AllowedSourcePrefix") || contains("parameters.Ipv6AllowedSourcePrefix") || contains("parameters.IPv4AllowEmptySourcePrefix") || contains("parameters.IPv6AllowEmptySourcePrefix") )';
     on event "dm:instance-added" call ssh_server_authorized_keys_changed
-        filter 'path matches "${prefix_}SSH\.Server\.[0-9]+\.AuthorizedKey\.$"';
+        filter 'path matches "SSH\.Server\.[0-9]+\.AuthorizedKey\.$"';
     on event "dm:instance-removed" call ssh_server_authorized_keys_changed
-        filter 'path matches "${prefix_}SSH\.Server\.[0-9]+\.AuthorizedKey\.$"';
+        filter 'path matches "SSH\.Server\.[0-9]+\.AuthorizedKey\.$"';
     on event "dm:object-changed" call ssh_server_authorized_keys_changed
-        filter 'path matches "${prefix_}SSH\.Server\.[0-9]+\.AuthorizedKey\.[0-9]+\.$"'; 
+        filter 'path matches "SSH\.Server\.[0-9]+\.AuthorizedKey\.[0-9]+\.$"'; 
 }

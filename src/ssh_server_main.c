@@ -133,10 +133,13 @@ amxc_var_t* ssh_server_get_config(void) {
 }
 
 const char* ssh_server_get_vendor_prefix(void) {
+#if 0
     amxc_var_t* setting = amxo_parser_get_config(ssh_server_get_parser(), "prefix_");
     const char* prefix = amxc_var_constcast(cstring_t, setting);
     SAH_TRACEZ_INFO(ME, "vendor prefix: %s", prefix);
     return (prefix != NULL) ? prefix : "";
+#endif
+    return "";
 }
 
 amxo_parser_t* ssh_server_get_parser(void) {

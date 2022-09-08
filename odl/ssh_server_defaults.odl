@@ -1,5 +1,5 @@
 %populate {
-    object '${prefix_}SSH' {
+    object SSH {
         object Server {
             instance add("lan") {
                 parameter Enable = true;

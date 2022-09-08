@@ -104,6 +104,7 @@ static int add_server_authkeys_to_file(amxd_object_t* obj, FILE* keyfile) {
                 free(key);
             }
         }
+        continue;
 err:
         SAH_TRACEZ_ERROR(ME, "server instance: %s authentication instance: %s unable to write to %s: %s", amxd_object_get_name(obj, AMXD_OBJECT_NAMED), amxd_object_get_name(instance, AMXD_OBJECT_NAMED), AUTHORIZED_KEY ".tmp", strerror(errno));
         retval = -1;

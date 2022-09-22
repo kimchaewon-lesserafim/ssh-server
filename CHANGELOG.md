@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.11 - 2022-09-22(07:15:19 +0000)
+
+### Other
+
+- [amx][ssh] Too many restarts when Enabling an Ssh instance
+
 ## Release v0.3.10 - 2022-09-08(11:55:36 +0000)
 
 ### Other

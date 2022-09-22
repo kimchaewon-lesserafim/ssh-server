@@ -80,46 +80,34 @@
 void ssh_server_close_netmodel_queries(ssh_server_instance_t* server) {
     SAH_TRACEZ_INFO(ME, "ssh_server close netmodel queries");
     when_null(server, exit);
-    netmodel_closeQuery(server->ipv4_luckyaddrquery);
-    netmodel_closeQuery(server->ipv6_getaddrsquery);
-    server->ipv4_luckyaddrquery = NULL;
-    server->ipv6_getaddrsquery = NULL;
-    free(server->ipv4_addr);
-    server->ipv4_addr = NULL;
-    amxc_string_clean(&server->ipv6addr_str);
+    netmodel_closeQuery(server->ip_getaddrsquery);
+    server->ip_getaddrsquery = NULL;
+    amxc_string_clean(&server->ipaddr_str);
 exit:
     return;
 }
 
 int ssh_server_open_netmodel_queries(ssh_server_instance_t* ssh_server,
                                      const char* intf,
-                                     netmodel_callback_t ipv4_handler,
-                                     netmodel_callback_t ipv6_handler
+                                     netmodel_callback_t ip_handler
                                      ) {
     SAH_TRACEZ_INFO(ME, "ssh_server open netmodel queries");
     when_null(ssh_server, exit);
     when_null(intf, exit);
-    ssh_server->ipv4_luckyaddrquery = netmodel_openQuery_luckyAddrAddress(intf,
-                                                                          ME,
-                                                                          "ipv4",
-                                                                          "down",
-                                                                          ipv4_handler,
-                                                                          ssh_server);
-    when_null_trace(ssh_server->ipv4_luckyaddrquery, error, ERROR, "ipv4 query failure");
-    /* prpl : are all these ipv6 flags defined */
-
-    ssh_server->ipv6_getaddrsquery = netmodel_openQuery_getAddrs(intf,
-                                                                 ME,
-                                                                 "ipv6 && global && !tentative && permanent",
-                                                                 "down",
-                                                                 ipv6_handler,
-                                                                 ssh_server);
-    when_null_trace(ssh_server->ipv6_getaddrsquery, error, ERROR, "ipv6 query failure");
+    if(ssh_server->ip_getaddrsquery != NULL) {
+        ssh_server_close_netmodel_queries(ssh_server);
+    }
+    ssh_server->ip_getaddrsquery = netmodel_openQuery_getAddrs(intf,
+                                                               ME,
+                                                               "ipv4 || (ipv6 && global && !tentative && permanent)",
+                                                               "down",
+                                                               ip_handler,
+                                                               ssh_server);
+    when_null_trace(ssh_server->ip_getaddrsquery, error, ERROR, "ip query failure");
     return 0;
 error:
     SAH_TRACEZ_ERROR(ME, "ssh_server queries failed on server instance: %s",
                      amxd_object_get_name(ssh_server->object, AMXD_OBJECT_NAMED));
-    ssh_server_close_netmodel_queries(ssh_server);
     ssh_server_close_netmodel_queries(ssh_server);
 exit:
     return -1;

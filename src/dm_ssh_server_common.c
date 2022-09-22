@@ -88,13 +88,10 @@ void ssh_server_fetch_settings(amxd_object_t* instance, amxc_var_t* settings) {
     ip_list = amxc_var_add_key(amxc_llist_t, settings, CFG_ADDRESS, NULL);
 
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) instance->priv;
-    if(ssh_server->ipv4_addr) {
-        amxc_var_add(cstring_t, ip_list, ssh_server->ipv4_addr);
-    }
-    if(!amxc_string_is_empty(&ssh_server->ipv6addr_str)) {
+    if(!amxc_string_is_empty(&ssh_server->ipaddr_str)) {
         amxc_llist_t list;
         amxc_llist_init(&list);
-        amxc_string_split_to_llist(&ssh_server->ipv6addr_str,
+        amxc_string_split_to_llist(&ssh_server->ipaddr_str,
                                    &list,
                                    ',');
         amxc_llist_for_each(it, &list) {

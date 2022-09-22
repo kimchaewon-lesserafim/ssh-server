@@ -91,12 +91,10 @@ typedef struct ssh_server_instance_ {
     amxp_proc_ctrl_t* proc_ctrl;
     bool proc_ctrl_restart;
     bool proc_ctrl_stopping;
-    netmodel_query_t* ipv4_luckyaddrquery;
-    netmodel_query_t* ipv6_getaddrsquery;
+    netmodel_query_t* ip_getaddrsquery;
     char* ipv6_fw_serviceid;
     char* ipv4_fw_serviceid;
-    char* ipv4_addr;
-    amxc_string_t ipv6addr_str;
+    amxc_string_t ipaddr_str;
 } ssh_server_instance_t;
 
 #ifdef __cplusplus

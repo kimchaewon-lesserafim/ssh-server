@@ -108,21 +108,17 @@ int PRIVATE ssh_server_disable_fw_services(amxd_object_t* server);
 void ssh_handle_authorized_keys_changed(amxd_object_t* ssh_server_obj);
 
 // netmodel helper functions
+
 int ssh_server_open_netmodel_queries(ssh_server_instance_t* ssh_server,
                                      const char* intf,
-                                     netmodel_callback_t ipv4_handler,
-                                     netmodel_callback_t ipv6_handler
+                                     netmodel_callback_t ip_handler
                                      );
 
 void ssh_server_close_netmodel_queries(ssh_server_instance_t* server);
 
-void ipv4_luckyaddraddress_cb(const char* sig_name,
-                              const amxc_var_t* data,
-                              void* priv);
-void ipv6_getaddrs_cb(const char* sig_name,
-                      const amxc_var_t* data,
-                      void* priv);
-
+void ip_getaddrs_cb(const char* sig_name,
+                    const amxc_var_t* data,
+                    void* priv);
 
 // entry-point(s)
 int _ssh_server_main(int reason, amxd_dm_t* dm, amxo_parser_t* parser);

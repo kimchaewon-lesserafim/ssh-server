@@ -277,6 +277,18 @@ leave:
 
 }
 
+static void ip_getaddrs_cb_ext(const char* addr, ssh_server_instance_t* ssh_server) {
+    amxc_var_t data;
+    amxc_var_init(&data);
+    amxc_var_set_type(&data, AMXC_VAR_ID_LIST);
+    amxc_var_t* addrvar = amxc_var_add_new(&data);
+    amxc_var_set_type(addrvar, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(cstring_t, addrvar, "Address", addr);
+    ip_getaddrs_cb(NULL,
+                   &data,
+                   ssh_server);
+    amxc_var_clean(&data);
+}
 
 int __wrap_amxp_proc_ctrl_new(amxp_proc_ctrl_t** proc, amxp_proc_ctrl_cmd_t cmd_build_fn) {
     int retval = -1;
@@ -422,14 +434,7 @@ void test_ssh_monitors_session(UNUSED void** state) {
     free(status);
 
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
-
-    amxc_var_t var;
-    amxc_var_init(&var);
-    amxc_var_set(cstring_t, &var, "192.168.1.1");
-    ipv4_luckyaddraddress_cb(NULL,
-                             &var,
-                             ssh_server);
-    amxc_var_clean(&var);
+    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
     handle_events();
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);
     assert_string_equal(status, "Running");

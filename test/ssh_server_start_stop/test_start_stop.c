@@ -158,12 +158,6 @@ bool __wrap_netmodel_initialize(void);
 void __wrap_netmodel_cleanup(void);
 
 char dummy_query;
-netmodel_query_t* __wrap_netmodel_openQuery_luckyAddrAddress(const char* intf,
-                                                             const char* subscriber,
-                                                             const char* flag,
-                                                             const char* traverse,
-                                                             netmodel_callback_t handler,
-                                                             void* userdata);
 
 netmodel_query_t* __wrap_netmodel_openQuery_getAddrs(const char* intf,
                                                      const char* subscriber,
@@ -182,8 +176,6 @@ int __wrap_amxp_proc_ctrl_new(amxp_proc_ctrl_t** proc, amxp_proc_ctrl_cmd_t cmd_
 void __wrap_amxp_proc_ctrl_delete(amxp_proc_ctrl_t** proc);
 int __wrap_amxp_proc_ctrl_stop(amxp_proc_ctrl_t* proc);
 int __wrap_amxp_proc_ctrl_start(amxp_proc_ctrl_t* proc, uint32_t minutes, amxc_var_t* settings);
-
-
 
 
 int __wrap_amxm_so_open(amxm_shared_object_t** so,
@@ -221,23 +213,6 @@ bool __wrap_netmodel_initialize(void) {
 
 void __wrap_netmodel_cleanup(void) {
     return;
-}
-
-netmodel_query_t* __wrap_netmodel_openQuery_luckyAddrAddress(const char* intf,
-                                                             const char* subscriber,
-                                                             const char* flag,
-                                                             const char* traverse,
-                                                             netmodel_callback_t handler,
-                                                             void* userdata) {
-    when_str_empty(intf, leave);
-    when_str_empty(subscriber, leave);
-    when_str_empty(flag, leave);
-    when_str_empty(traverse, leave);
-    when_null(handler, leave);
-    when_null(userdata, leave);
-    return((netmodel_query_t*) &dummy_query);
-leave:
-    return NULL;
 }
 
 netmodel_query_t* __wrap_netmodel_openQuery_getAddrs(const char* intf,
@@ -363,6 +338,19 @@ int __wrap_amxp_proc_ctrl_stop(amxp_proc_ctrl_t* proc) {
     return rv;
 }
 
+static void ip_getaddrs_cb_ext(const char* addr, ssh_server_instance_t* ssh_server) {
+    amxc_var_t data;
+    amxc_var_init(&data);
+    amxc_var_set_type(&data, AMXC_VAR_ID_LIST);
+    amxc_var_t* addrvar = amxc_var_add_new(&data);
+    amxc_var_set_type(addrvar, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(cstring_t, addrvar, "Address", addr);
+    ip_getaddrs_cb(NULL,
+                   &data,
+                   ssh_server);
+    amxc_var_clean(&data);
+}
+
 int test_ssh_server_setup(UNUSED void** state) {
     amxd_object_t* root_obj = NULL;
     amxp_signal_t* signal = NULL;
@@ -429,13 +417,7 @@ void test_ssh_server_instances_have_dropbear_ctrl(UNUSED void** state) {
     free(status);
 
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
-    amxc_var_t var;
-    amxc_var_init(&var);
-    amxc_var_set(cstring_t, &var, "192.168.1.1");
-    ipv4_luckyaddraddress_cb(NULL,
-                             &var,
-                             ssh_server);
-    amxc_var_clean(&var);
+    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
     handle_events();
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);
     assert_string_equal(status, "Running");
@@ -471,13 +453,8 @@ void test_ssh_server_can_be_started(UNUSED void** state) {
     free(status);
 
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
-    amxc_var_t var;
-    amxc_var_init(&var);
-    amxc_var_set(cstring_t, &var, "192.168.1.1");
-    ipv4_luckyaddraddress_cb(NULL,
-                             &var,
-                             ssh_server);
-    amxc_var_clean(&var);
+    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
+
     handle_events();
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);
     assert_string_equal(status, "Running");
@@ -529,15 +506,10 @@ void test_ssh_server_status_is_error_when_failed_to_start(UNUSED void** state) {
     amxd_trans_apply(&transaction, &dm);
 
     handle_events();
-
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
-    amxc_var_t var;
-    amxc_var_init(&var);
-    amxc_var_set(cstring_t, &var, "192.168.1.1");
-    ipv4_luckyaddraddress_cb(NULL,
-                             &var,
-                             ssh_server);
-    amxc_var_clean(&var);
+    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
+
+
     handle_events();
 
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);
@@ -655,13 +627,8 @@ void test_ssh_servers_are_stopped_when_service_is_disabled(UNUSED void** state) 
     free(status);
 
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
-    amxc_var_t var;
-    amxc_var_init(&var);
-    amxc_var_set(cstring_t, &var, "192.168.1.1");
-    ipv4_luckyaddraddress_cb(NULL,
-                             &var,
-                             ssh_server);
-    amxc_var_clean(&var);
+    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
+
     handle_events();
 
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);
@@ -676,12 +643,9 @@ void test_ssh_servers_are_stopped_when_service_is_disabled(UNUSED void** state) 
     free(status);
 
     ssh_server = (ssh_server_instance_t*) server->priv;
-    amxc_var_init(&var);
-    amxc_var_set(cstring_t, &var, "192.168.1.1");
-    ipv4_luckyaddraddress_cb(NULL,
-                             &var,
-                             ssh_server);
-    amxc_var_clean(&var);
+    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
+
+
     handle_events();
 
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);
@@ -757,8 +721,6 @@ void test_ssh_servers_are_started_when_service_is_enabled(UNUSED void** state) {
     amxd_trans_t transaction;
 
     will_return_always(__wrap_amxp_proc_ctrl_start, 0);
-    will_return_always(__wrap_amxp_proc_ctrl_stop, 0);
-
 
     server = amxd_dm_findf(&dm, "SSH.");
     assert_false(amxd_object_get_value(bool, server, "Enable", NULL));
@@ -781,13 +743,8 @@ void test_ssh_servers_are_started_when_service_is_enabled(UNUSED void** state) {
     assert_true(amxd_object_get_value(bool, server, "Enable", NULL));
 
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
-    amxc_var_t var;
-    amxc_var_init(&var);
-    amxc_var_set(cstring_t, &var, "192.168.1.1");
-    ipv4_luckyaddraddress_cb(NULL,
-                             &var,
-                             ssh_server);
-    amxc_var_clean(&var);
+    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
+
     handle_events();
 
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);
@@ -802,12 +759,8 @@ void test_ssh_servers_are_started_when_service_is_enabled(UNUSED void** state) {
     assert_true(amxd_object_get_value(bool, server, "Enable", NULL));
 
     ssh_server = (ssh_server_instance_t*) server->priv;
-    amxc_var_init(&var);
-    amxc_var_set(cstring_t, &var, "192.168.1.1");
-    ipv4_luckyaddraddress_cb(NULL,
-                             &var,
-                             ssh_server);
-    amxc_var_clean(&var);
+    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
+
     handle_events();
 
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);
@@ -899,15 +852,10 @@ void test_ssh_server_is_not_restarted_if_auto_restart_is_off(UNUSED void** state
     assert_string_equal(status, "Enabled");
     free(status);
 
-    ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
 
-    amxc_var_t var;
-    amxc_var_init(&var);
-    amxc_var_set(cstring_t, &var, "192.168.1.1");
-    ipv4_luckyaddraddress_cb(NULL,
-                             &var,
-                             ssh_server);
-    amxc_var_clean(&var);
+    ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
+    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
+
     handle_events();
 
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);

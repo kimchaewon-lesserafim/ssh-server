@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.12 - 2022-09-27(12:09:35 +0000)
+
+### Other
+
+- [TR181-SSH] ssh instability when performing firstboots
+
 ## Release v0.3.11 - 2022-09-22(07:15:19 +0000)
 
 ### Other

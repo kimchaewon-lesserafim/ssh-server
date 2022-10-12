@@ -403,6 +403,7 @@ void test_ssh_server_instances_have_dropbear_ctrl(UNUSED void** state) {
     assert_non_null(servers);
 
     will_return_always(__wrap_amxp_proc_ctrl_start, 0);
+    will_return_always(__wrap_amxp_proc_ctrl_stop, 0);
     amxp_sigmngr_trigger_signal(&dm.sigmngr, "app:start", NULL);
 
     amxd_object_for_each(instance, it, servers) {
@@ -416,6 +417,8 @@ void test_ssh_server_instances_have_dropbear_ctrl(UNUSED void** state) {
     assert_string_equal(status, "Enabled");
     free(status);
 
+    /* embed an empty ip address transition in the test */
+
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
     ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
     handle_events();
@@ -423,6 +426,17 @@ void test_ssh_server_instances_have_dropbear_ctrl(UNUSED void** state) {
     assert_string_equal(status, "Running");
     free(status);
 
+    ip_getaddrs_cb_ext("", ssh_server);
+    handle_events();
+    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
+    assert_string_equal(status, "Stopped");
+    free(status);
+
+    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
+    handle_events();
+    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
+    assert_string_equal(status, "Running");
+    free(status);
 
     server = amxd_dm_findf(&dm, "SSH.Server.2.");
     assert_non_null(server);

@@ -315,7 +315,10 @@ void ip_getaddrs_cb(UNUSED const char* sig_name,
             SAH_TRACEZ_INFO(ME, "old ipaddrs: %s new ipaddrs: %s",
                             server->ipaddr_str.buffer,
                             ipaddr_str.buffer);
-            if((amxc_string_is_empty(&server->ipaddr_str)) ||
+            if((amxc_string_is_empty(&server->ipaddr_str) &&
+                !amxc_string_is_empty(&ipaddr_str)) ||
+               (!amxc_string_is_empty(&server->ipaddr_str) &&
+                amxc_string_is_empty(&ipaddr_str)) ||
                (strcmp(ipaddr_str.buffer, server->ipaddr_str.buffer))) {
                 SAH_TRACEZ_INFO(ME, "ip addrs changed");
                 changed = true;

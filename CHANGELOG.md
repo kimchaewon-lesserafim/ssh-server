@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.14 - 2022-10-13(08:47:14 +0000)
+
+### Other
+
+- Improve plugin boot order
+
 ## Release v0.3.13 - 2022-10-13(08:02:49 +0000)
 
 ## Release v0.3.12 - 2022-09-27(12:09:35 +0000)

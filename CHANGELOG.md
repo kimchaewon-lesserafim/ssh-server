@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.15 - 2022-10-27(10:27:56 +0000)
+
+### Other
+
+- SSH server: regresssion:new baf handling incompatible with ifdef usage
+
 ## Release v0.3.14 - 2022-10-13(08:47:14 +0000)
 
 ### Other

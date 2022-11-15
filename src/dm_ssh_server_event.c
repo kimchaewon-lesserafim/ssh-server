@@ -101,23 +101,26 @@ static int ssh_server_start(UNUSED amxd_object_t* templ,
 
     ssh_server = (ssh_server_instance_t*) server->priv;
     dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
-    amxc_var_init(&settings);
-    ssh_server_fetch_settings(server, &settings);
     time = amxd_object_get_value(uint32_t, server, "ActivationDuration", NULL);
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    if((status == NULL) || (strcmp(status, "Running") != 0) ||
-       (ssh_server->proc_ctrl_stopping == false)) {
-        SAH_TRACEZ_INFO(ME, "start dropbear");
-        retval = amxp_proc_ctrl_start(dropbear_ctrl, time, &settings);
-        if(retval == 0) {
-            ssh_server_update_status(server, (void*) "Running");
-            ssh_server_start_monitor();
+    when_null(status, exit);
+    amxc_var_init(&settings);
+    ssh_server_fetch_settings(server, &settings);
+    SAH_TRACEZ_INFO(ME, "status: %s", status);
+    if(strcmp(status, "Running") ||
+       (!strcmp(status, "Running") && (ssh_server->proc_ctrl_stopping == true))) {
+        if(ssh_server->proc_ctrl_stopping == false) {
+            SAH_TRACEZ_INFO(ME, "start dropbear");
+            retval = amxp_proc_ctrl_start(dropbear_ctrl, time, &settings);
+            if(retval == 0) {
+                ssh_server_update_status(server, (void*) "Running");
+                ssh_server->pid = amxp_subproc_get_pid(dropbear_ctrl->proc);
+                ssh_server_start_monitor();
+            } else {
+                ssh_server_disable_fw_services(server);
+                ssh_server_update_status(server, (void*) "Error");
+            }
         } else {
-            ssh_server_disable_fw_services(server);
-            ssh_server_update_status(server, (void*) "Error");
-        }
-    } else {
-        if(ssh_server->proc_ctrl_stopping) {
             ssh_server->proc_ctrl_restart = true;
         }
     }
@@ -172,11 +175,16 @@ static int ssh_server_stop(UNUSED amxd_object_t* templ,
     status = (const char*) priv;
     ssh_server_disable_fw_services(server);
     if(ssh_server) {
-        SAH_TRACEZ_INFO(ME, "ssh_server_stop ctrl");
-        amxp_proc_ctrl_t* dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
-        ssh_server->proc_ctrl_stopping = true;
         ssh_server->proc_ctrl_restart = false;
-        retval = amxp_proc_ctrl_stop(dropbear_ctrl);
+        if(ssh_server->pid) {
+            SAH_TRACEZ_INFO(ME, "ssh_server_stop ctrl");
+            amxp_proc_ctrl_t* dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
+            ssh_server->proc_ctrl_stopping = true;
+            ssh_server->pid = amxp_subproc_get_pid(dropbear_ctrl->proc);
+            retval = amxp_proc_ctrl_stop(dropbear_ctrl);
+        } else {
+            retval = 0;
+        }
     }
     if((retval == 0) && status && *status) {
         ssh_server_update_status(server, (void*) status);
@@ -188,7 +196,7 @@ exit:
 static int ssh_server_disable(UNUSED amxd_object_t* templ,
                               amxd_object_t* server,
                               UNUSED void* priv) {
-    SAH_TRACEZ_INFO(ME, "proc stopped");
+    SAH_TRACEZ_INFO(ME, "ssh server disable");
 
     int retval = -1;
     const char* status = NULL;
@@ -196,6 +204,7 @@ static int ssh_server_disable(UNUSED amxd_object_t* templ,
     when_null(server, exit);
     status = (const char*) priv;
     ssh_server = (ssh_server_instance_t*) server->priv;
+
     if(ssh_server) {
         ssh_server_close_netmodel_queries(ssh_server);
         retval = ssh_server_stop(NULL, server, NULL);
@@ -210,6 +219,8 @@ exit:
 static void ssh_server_proc_disable(UNUSED const char* const event_name,
                                     const amxc_var_t* const event_data,
                                     UNUSED void* const priv) {
+
+    /* proc disable received after Activation Timeout */
     SAH_TRACEZ_INFO(ME, "proc disable");
     uint32_t pid = 0;
     amxd_dm_t* dm = NULL;
@@ -226,6 +237,7 @@ static void ssh_server_proc_disable(UNUSED const char* const event_name,
         ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
         ssh_server->proc_ctrl_stopping = false;
         ssh_server->proc_ctrl_restart = false;
+        ssh_server->pid = 0;
     }
 exit:
     return;
@@ -244,14 +256,16 @@ static void ssh_server_proc_stopped(UNUSED const char* const event_name,
     pid = amxc_var_dyncast(uint32_t, event_data);
     dm = ssh_server_get_dm();
     SAH_TRACEZ_INFO(ME, "Dropbear instance stopped: %d", pid);
-    server = amxd_dm_findf(dm, "%sSSH.Server.[ PID == %d ].", ssh_server_get_vendor_prefix(), pid);
-    if(server != NULL) {
-        SAH_TRACEZ_INFO(ME, "Running Instance");
-        ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
-        ssh_server->proc_ctrl_stopping = false;
-        if(ssh_server) {
+    server = amxd_dm_findf(dm, "%sSSH.Server.", ssh_server_get_vendor_prefix());
+    amxd_object_for_each(instance, child_it, server) {
+        amxd_object_t* instance_obj = amxc_llist_it_get_data(child_it, amxd_object_t, it);
+        ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) instance_obj->priv;
+        if(ssh_server && (ssh_server->pid == pid)) {
+            SAH_TRACEZ_INFO(ME, "Running Instance");
+            ssh_server->proc_ctrl_stopping = false;
+            ssh_server->pid = 0;
             if(!ssh_server->proc_ctrl_restart) {
-                ssh_server_update_status(server, (void*) status);
+                ssh_server_update_status(instance_obj, (void*) status);
             } else {
                 SAH_TRACEZ_INFO(ME, "restart dropbear for server");
                 amxc_var_t settings;
@@ -261,15 +275,16 @@ static void ssh_server_proc_stopped(UNUSED const char* const event_name,
                 int retval = 0;
 
                 amxc_var_init(&settings);
-                ssh_server_fetch_settings(server, &settings);
-                time = amxd_object_get_value(uint32_t, server, "ActivationDuration", NULL);
+                ssh_server_fetch_settings(instance_obj, &settings);
+                time = amxd_object_get_value(uint32_t, instance_obj, "ActivationDuration", NULL);
                 retval = amxp_proc_ctrl_start(dropbear_ctrl, time, &settings);
                 if(retval == 0) {
-                    ssh_server_update_status(server, (void*) "Running");
+                    ssh_server_update_status(instance_obj, (void*) "Running");
+                    ssh_server->pid = amxp_subproc_get_pid(dropbear_ctrl->proc);
                     ssh_server_start_monitor();
                 } else {
-                    ssh_server_disable_fw_services(server);
-                    ssh_server_update_status(server, (void*) "Error");
+                    ssh_server_disable_fw_services(instance_obj);
+                    ssh_server_update_status(instance_obj, (void*) "Error");
                 }
                 amxc_var_clean(&settings);
             }

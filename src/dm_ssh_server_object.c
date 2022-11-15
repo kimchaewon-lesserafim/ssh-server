@@ -71,22 +71,27 @@ int ssh_server_update_status(amxd_object_t* server, const char* status) {
     amxd_trans_t transaction;
     int retval = 0;
     amxc_ts_t now;
+    char* current_status = NULL;
+    current_status = amxd_object_get_value(cstring_t, server, "Status", NULL);
     SAH_TRACEZ_INFO(ME, "ssh_server_update_status: %s", status);
     amxd_trans_init(&transaction);
     amxd_trans_set_attr(&transaction, amxd_tattr_change_ro, true);
     amxd_trans_select_object(&transaction, server);
 
     if(strcmp(status, "Disabled") == 0) {
-        char* current_status = NULL;
-        current_status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-        if(strcmp(current_status, "Running") == 0) {
+        if((strcmp(current_status, "Running") == 0) ||
+           (strcmp(current_status, "Enabled") == 0)) {
             amxd_trans_set_value(cstring_t, &transaction, "Status", status);
         }
         amxd_trans_set_value(bool, &transaction, "Enable", false);
-        free(current_status);
+    } else if(strcmp(status, "Stopped") == 0) {
+        if(strcmp(current_status, "Running") == 0) {
+            amxd_trans_set_value(cstring_t, &transaction, "Status", status);
+        }
     } else {
         amxd_trans_set_value(cstring_t, &transaction, "Status", status);
     }
+
     if(strcmp(status, "Running") == 0) {
         ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
         amxp_proc_ctrl_t* dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
@@ -105,6 +110,7 @@ int ssh_server_update_status(amxd_object_t* server, const char* status) {
     }
     retval = amxd_trans_apply(&transaction, ssh_server_get_dm());
     amxd_trans_clean(&transaction);
+    free(current_status);
     return retval;
 }
 

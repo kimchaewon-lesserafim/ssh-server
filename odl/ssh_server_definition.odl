@@ -54,6 +54,17 @@
             }
 
             /**
+             * IP versions supported
+             * 0 both ipv4 and ipv6 supported
+             * 4 only ipv4 supported  
+             * 6 only ipv6 supported
+             * @version 1.0
+             */
+            %protected %persistent uint8 IPVersion = 4 {
+                on action validate call check_enum [ 0, 4, 6];  
+            }
+
+            /**
              * Interface on which the server is listening for SSH remote login requests 
              * @version 1.0
              */
@@ -188,7 +199,7 @@
                 contains("parameters.ActivationDuration")';
     on event "dm:object-changed" call ssh_server_interface_changed
         filter 'path matches "SSH\.Server\.[0-9]+\.$" &&
-                contains("parameters.Interface")';
+                (contains("parameters.Interface") || contains("parameters.IPVersion") )';
     on event "dm:object-changed" call ssh_server_settings_changed
         filter 'path matches "SSH\.Server\.[0-9]+\.$" && 
                 (contains("parameters.MaxAuthTries") || contains("parameters.AllowRootPasswordLogin") || contains("parameters.AllowRootLogin") || contains("parameters.AllowPasswordLogin") || contains("parameters.Port") || contains("parameters.IPv4AllowedSourcePrefix") || contains("parameters.Ipv6AllowedSourcePrefix") || contains("parameters.IPv4AllowEmptySourcePrefix") || contains("parameters.IPv6AllowEmptySourcePrefix") )';

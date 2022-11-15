@@ -95,6 +95,7 @@ typedef struct ssh_server_instance_ {
     char* ipv6_fw_serviceid;
     char* ipv4_fw_serviceid;
     amxc_string_t ipaddr_str;
+    uint32_t pid;
 } ssh_server_instance_t;
 
 #ifdef __cplusplus

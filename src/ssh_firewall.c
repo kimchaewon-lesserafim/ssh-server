@@ -242,6 +242,8 @@ exit:
 
 int ssh_server_enable_fw_services(amxd_object_t* server) {
     SAH_TRACEZ_INFO(ME, "ssh_server_enable_fw_services: %s", amxd_object_get_name(server, AMXD_OBJECT_NAMED));
+    uint8_t ipversion = 4;
+    amxd_status_t status = amxd_status_ok;
     int retval = -1;
     uint32_t port = 0;
     char* intf = NULL;
@@ -260,24 +262,39 @@ int ssh_server_enable_fw_services(amxd_object_t* server) {
     allowed_ipv4_srcprefix = amxd_object_get_value(cstring_t, server, "IPv4AllowedSourcePrefix", NULL);
     IPv6SourcePrefixNonEmpty = amxd_object_get_value(bool, server, "IPv6AllowEmptySourcePrefix", false);
     SourcePrefixNonEmpty = amxd_object_get_value(bool, server, "IPv4AllowEmptySourcePrefix", false);
-    if(((!SourcePrefixNonEmpty) && (!allowed_ipv4_srcprefix || !*allowed_ipv4_srcprefix)) ||
-       ((!IPv6SourcePrefixNonEmpty) && (!allowed_ipv6_srcprefix || !*allowed_ipv6_srcprefix))) {
-        SAH_TRACEZ_ERROR(ME, "Empty prefix not allowed");
-        goto exit;
+    ipversion = amxd_object_get_value(uint8_t, server, "IPVersion", &status);
+    if(status != amxd_status_ok) {
+        SAH_TRACEZ_ERROR(ME, "Can not fetch ipversion from datamodel");
+        ipversion = 4;
     }
-    retval = ssh_server_add_fw_service(&ssh_server->ipv4_fw_serviceid,
-                                       intf,
-                                       port,
-                                       4,
-                                       allowed_ipv4_srcprefix);
-
-    if(retval == 0) {
-        retval = ssh_server_add_fw_service(&ssh_server->ipv6_fw_serviceid,
+    if((ipversion == 0) || (ipversion == 4)) {
+        if((!SourcePrefixNonEmpty) && (!allowed_ipv4_srcprefix || !*allowed_ipv4_srcprefix)) {
+            SAH_TRACEZ_ERROR(ME, "Empty IPv4prefix not allowed");
+            goto exit;
+        }
+    }
+    if((ipversion == 0) || (ipversion == 6)) {
+        if((!IPv6SourcePrefixNonEmpty) && (!allowed_ipv6_srcprefix || !*allowed_ipv6_srcprefix)) {
+            SAH_TRACEZ_ERROR(ME, "Empty IPv6prefix not allowed");
+            goto exit;
+        }
+    }
+    retval = 0;
+    if((ipversion == 0) || (ipversion == 4)) {
+        retval = ssh_server_add_fw_service(&ssh_server->ipv4_fw_serviceid,
                                            intf,
                                            port,
-                                           6,
-                                           allowed_ipv6_srcprefix);
-
+                                           4,
+                                           allowed_ipv4_srcprefix);
+    }
+    if((ipversion == 0) || (ipversion == 6)) {
+        if(retval == 0) {
+            retval = ssh_server_add_fw_service(&ssh_server->ipv6_fw_serviceid,
+                                               intf,
+                                               port,
+                                               6,
+                                               allowed_ipv6_srcprefix);
+        }
     }
 exit:
     free(intf);

@@ -77,9 +77,15 @@
 #include "dm_ssh_server.h"
 #include "test_start_stop.h"
 
+#define QUERY_IPV4_GETADDR_EXPRESSION "ipv4"
+#define QUERY_IPV6_GETADDR_EXPRESSION "ipv6 && global && !tentative && permanent"
+#define QUERY_IPV4_AND_IPV6_GETADDR_EXPRESSION "ipv4 || (ipv6 && global && !tentative && permanent)"
+
+static uint8_t ipversion = 4;
 static amxd_dm_t dm;
 static amxo_parser_t parser;
 static const char* odl_defs = "ssh_server_test.odl";
+
 
 static void handle_events(void) {
     printf("Handling events ");
@@ -215,6 +221,51 @@ void __wrap_netmodel_cleanup(void) {
     return;
 }
 
+static int check_expression(const char* flag) {
+    printf("ipversion: %d expression in query: %s\n", ipversion, flag);
+    switch(ipversion) {
+    case 0: {
+        return strcmp(flag, QUERY_IPV4_AND_IPV6_GETADDR_EXPRESSION);
+    }
+    case 4: {
+        return strcmp(flag, QUERY_IPV4_GETADDR_EXPRESSION);
+    }
+    case 6: {
+        return strcmp(flag, QUERY_IPV6_GETADDR_EXPRESSION);
+    }
+    }
+    return 1;
+}
+
+static int check_firewall_ids(ssh_server_instance_t* ssh_server) {
+    printf("ipversion: %d ipv6_fw_serviceid: %s ipv4_fw_serviceid: %s\n", ipversion, ssh_server->ipv6_fw_serviceid, ssh_server->ipv4_fw_serviceid);
+    switch(ipversion) {
+    case 0: {
+        if((ssh_server->ipv6_fw_serviceid) &&
+           (ssh_server->ipv4_fw_serviceid)) {
+            return 0;
+        }
+        break;
+    }
+    case 4: {
+        if((!ssh_server->ipv6_fw_serviceid) &&
+           (ssh_server->ipv4_fw_serviceid)) {
+            return 0;
+        }
+        break;
+    }
+    case 6: {
+        if((!ssh_server->ipv4_fw_serviceid) &&
+           (ssh_server->ipv6_fw_serviceid)) {
+            return 0;
+        }
+        break;
+    }
+    }
+    return 1;
+}
+
+
 netmodel_query_t* __wrap_netmodel_openQuery_getAddrs(const char* intf,
                                                      const char* subscriber,
                                                      const char* flag,
@@ -227,6 +278,7 @@ netmodel_query_t* __wrap_netmodel_openQuery_getAddrs(const char* intf,
     when_str_empty(traverse, leave);
     when_null(handler, leave);
     when_null(userdata, leave);
+    assert_int_equal(check_expression(flag), 0);
     return((netmodel_query_t*) &dummy_query);
 leave:
     return NULL;
@@ -370,6 +422,7 @@ int test_ssh_server_setup(UNUSED void** state) {
     assert_int_equal(amxo_resolver_ftab_add(&parser, "ssh_toggle", AMXO_FUNC(_ssh_toggle)), 0);
     assert_int_equal(amxo_resolver_ftab_add(&parser, "ssh_server_added", AMXO_FUNC(_ssh_server_added)), 0);
     assert_int_equal(amxo_resolver_ftab_add(&parser, "ssh_server_duration_changed", AMXO_FUNC(_ssh_server_duration_changed)), 0);
+    assert_int_equal(amxo_resolver_ftab_add(&parser, "ssh_server_interface_changed", AMXO_FUNC(_ssh_server_interface_changed)), 0);
     assert_int_equal(amxo_resolver_ftab_add(&parser, "ssh_server_settings_changed", AMXO_FUNC(_ssh_server_settings_changed)), 0);
     assert_int_equal(amxo_resolver_ftab_add(&parser, "close_sessions", AMXO_FUNC(_close_sessions)), 0);
 
@@ -425,6 +478,8 @@ void test_ssh_server_instances_have_dropbear_ctrl(UNUSED void** state) {
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);
     assert_string_equal(status, "Running");
     free(status);
+
+    assert_int_equal(check_firewall_ids(ssh_server), 0);
 
     ip_getaddrs_cb_ext("", ssh_server);
     handle_events();
@@ -659,13 +714,11 @@ void test_ssh_servers_are_stopped_when_service_is_disabled(UNUSED void** state) 
     ssh_server = (ssh_server_instance_t*) server->priv;
     ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
 
-
     handle_events();
 
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);
     assert_string_equal(status, "Running");
     free(status);
-
 
     amxd_trans_select_pathf(&transaction, "SSH.");
     amxd_trans_set_value(bool, &transaction, "Enable", false);
@@ -927,7 +980,7 @@ void test_ssh_server_is_restarted_if_settings_changed(UNUSED void** state) {
     dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
     assert_true(amxp_subproc_is_running(dropbear_ctrl->proc));
     pid = dropbear_ctrl->proc->pid;
-
+    ipversion = 0;
     amxd_trans_init(&transaction);
     amxd_trans_select_pathf(&transaction, "SSH.Server.1.");
     amxd_trans_set_value(uint32_t, &transaction, "Port", 22);
@@ -935,18 +988,50 @@ void test_ssh_server_is_restarted_if_settings_changed(UNUSED void** state) {
     amxd_trans_set_value(bool, &transaction, "AllowRootLogin", false);
     amxd_trans_set_value(bool, &transaction, "AllowPasswordLogin", false);
     amxd_trans_set_value(cstring_t, &transaction, "IPv4AllowedSourcePrefix", "0.0.0.0");
+    amxd_trans_set_value(uint8_t, &transaction, "IPVersion", 0);
     assert_int_equal(amxd_trans_apply(&transaction, &dm), 0);
     amxd_trans_clean(&transaction);
 
     handle_events();
 
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);
+    assert_string_equal(status, "Enabled");
+    free(status);
+
+    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
+    handle_events();
+
+    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
     assert_string_equal(status, "Running");
     free(status);
+
+    check_firewall_ids(ssh_server);
 
     dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
     assert_true(amxp_subproc_is_running(dropbear_ctrl->proc));
     assert_int_not_equal(pid, dropbear_ctrl->proc->pid);
+
+    ipversion = 4;
+    amxd_trans_init(&transaction);
+    amxd_trans_select_pathf(&transaction, "SSH.Server.1.");
+    amxd_trans_set_value(uint8_t, &transaction, "IPVersion", 4);
+    assert_int_equal(amxd_trans_apply(&transaction, &dm), 0);
+    amxd_trans_clean(&transaction);
+
+    handle_events();
+
+    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
+    assert_string_equal(status, "Enabled");
+    free(status);
+
+    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
+    handle_events();
+
+    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
+    assert_string_equal(status, "Running");
+    free(status);
+
+    check_firewall_ids(ssh_server);
 }
 
 void test_ssh_server_can_stop_sessions(UNUSED void** state) {

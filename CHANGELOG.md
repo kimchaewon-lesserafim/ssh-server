@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.16 - 2022-11-15(12:24:04 +0000)
+
+### Other
+
+- [SSH] Connection is dropped on IPv4 whenever there is an IPv6 change on same interface
+
 ## Release v0.3.15 - 2022-10-27(10:27:56 +0000)
 
 ### Other

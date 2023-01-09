@@ -97,7 +97,7 @@ int dropbear_ctrl_build_cmd(amxc_array_t* cmd, amxc_var_t* settings) {
         amxc_string_init(&authtries_cfg, 0);
         amxc_string_setf(&authtries_cfg, "-T %d", authtries);
         amxc_array_append_data(cmd, amxc_string_take_buffer(&authtries_cfg));
-
+        amxc_string_clean(&authtries_cfg);
     }
     // by default use syslog instead of stderr
     // do not generate hostkeys automatically

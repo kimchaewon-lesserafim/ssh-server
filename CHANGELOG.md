@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.18 - 2023-01-12(14:45:11 +0000)
+
+### Fixes
+
+- random: dropbear is not running
+
 ## Release v0.3.17 - 2023-01-09(09:23:55 +0000)
 
 ### Fixes

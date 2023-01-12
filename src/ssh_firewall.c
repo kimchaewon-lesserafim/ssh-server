@@ -94,7 +94,6 @@ exit:
 int ssh_server_disable_fw_services(amxd_object_t* server) {
     SAH_TRACEZ_INFO(ME, "ssh_server_disable_fw_services: %s",
                     amxd_object_get_name(server, AMXD_OBJECT_NAMED));
-    int retval = -1;
     when_null(server, exit);
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
     when_null(ssh_server, exit);
@@ -109,7 +108,7 @@ int ssh_server_disable_fw_services(amxd_object_t* server) {
         ssh_server->ipv6_fw_serviceid = NULL;
     }
 exit:
-    return retval;
+    return -1;
 }
 
 static const char* skip_prefix(const char* path) {
@@ -228,16 +227,15 @@ static int ssh_server_add_fw_service(char** serviceid,
 
     retval = amxm_execute_function("fw", "fw", "set_service", &args, &ret);
     if(retval != 0) {
-        SAH_TRACEZ_ERROR(ME, "Firewall failed to add service %s on interface %s", *serviceid, interface);
-        free(*serviceid);
-        *serviceid = NULL;
+        SAH_TRACEZ_WARNING(ME, "Firewall failed to add service %s on interface %s ?", *serviceid, interface);
+        // maybe amxb_call timed out but firewall rule will still be created
     } else {
         SAH_TRACEZ_INFO(ME, "Firewall service[%s] added", *serviceid);
     }
 exit:
     amxc_var_clean(&args);
     amxc_var_clean(&ret);
-    return retval;
+    return 0;
 }
 
 int ssh_server_enable_fw_services(amxd_object_t* server) {

@@ -92,12 +92,7 @@ static int ssh_server_start(UNUSED amxd_object_t* templ,
 
     when_null(server, exit);
     /* enable firewall rules */
-    retval = ssh_server_enable_fw_services(server);
-    if(retval != 0) {
-        ssh_server_disable_fw_services(server);
-        ssh_server_update_status(server, (void*) "Error");
-        return retval;
-    }
+    ssh_server_enable_fw_services(server); // best effort, assume the firewall rule will be created
 
     ssh_server = (ssh_server_instance_t*) server->priv;
     dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.19 - 2023-02-23(09:53:18 +0000)
+
+### Other
+
+- ssh-server: documentation generation fails
+
 ## Release v0.3.18 - 2023-01-12(14:45:11 +0000)
 
 ### Fixes

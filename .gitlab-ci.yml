@@ -1,5 +1,5 @@
 variables:
-  BUILD_DEPS: libamxc libamxb libamxp libamxd libamxo libamxm sah-lib-sahtrace-dev libnetmodel
+  PC_PACKAGE_DEPS: libamxc libamxb libamxp libamxd libamxo libamxm sah-lib-sahtrace-dev libnetmodel
   BUILD_TARGET: ssh-server
 
 include:

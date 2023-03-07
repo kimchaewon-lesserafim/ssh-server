@@ -823,7 +823,7 @@ void test_ssh_server_active_duration_can_be_set_after_start(UNUSED void** state)
     assert_string_equal(status, "Running");
     free(status);
     assert_true(amxd_object_get_value(bool, server, "Enable", NULL));
-    assert_int_equal(amxd_object_get_value(uint32_t, server, "ActivationDuration", NULL), 0);
+    assert_int_equal(amxd_object_get_value(uint32_t, server, "AutoDisableDuration", NULL), 0);
 
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
     dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
@@ -831,7 +831,7 @@ void test_ssh_server_active_duration_can_be_set_after_start(UNUSED void** state)
 
     amxd_trans_init(&transaction);
     amxd_trans_select_pathf(&transaction, "SSH.Server.1.");
-    amxd_trans_set_value(uint32_t, &transaction, "ActivationDuration", 1);
+    amxd_trans_set_value(uint32_t, &transaction, "AutoDisableDuration", 1);
     assert_int_equal(amxd_trans_apply(&transaction, &dm), 0);
     amxd_trans_clean(&transaction);
 
@@ -864,7 +864,7 @@ void test_ssh_server_is_not_restarted_if_auto_restart_is_off(UNUSED void** state
 
     amxd_trans_init(&transaction);
     amxd_trans_select_pathf(&transaction, "SSH.Server.1.");
-    amxd_trans_set_value(uint32_t, &transaction, "ActivationDuration", 0);
+    amxd_trans_set_value(uint32_t, &transaction, "AutoDisableDuration", 0);
     amxd_trans_set_value(bool, &transaction, "Enable", true);
     assert_int_equal(amxd_trans_apply(&transaction, &dm), 0);
     amxd_trans_clean(&transaction);
@@ -921,7 +921,7 @@ void test_ssh_server_is_restarted_if_settings_changed(UNUSED void** state) {
 
     amxd_trans_init(&transaction);
     amxd_trans_select_pathf(&transaction, "SSH.Server.1.");
-    amxd_trans_set_value(uint32_t, &transaction, "ActivationDuration", 0);
+    amxd_trans_set_value(uint32_t, &transaction, "AutoDisableDuration", 0);
     amxd_trans_set_value(bool, &transaction, "Enable", true);
     assert_int_equal(amxd_trans_apply(&transaction, &dm), 0);
     amxd_trans_clean(&transaction);

@@ -96,7 +96,7 @@ static int ssh_server_start(UNUSED amxd_object_t* templ,
 
     ssh_server = (ssh_server_instance_t*) server->priv;
     dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
-    time = amxd_object_get_value(uint32_t, server, "ActivationDuration", NULL);
+    time = amxd_object_get_value(uint32_t, server, "AutoDisableDuration", NULL);
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);
     when_null(status, exit);
     amxc_var_init(&settings);
@@ -271,7 +271,7 @@ static void ssh_server_proc_stopped(UNUSED const char* const event_name,
 
                 amxc_var_init(&settings);
                 ssh_server_fetch_settings(instance_obj, &settings);
-                time = amxd_object_get_value(uint32_t, instance_obj, "ActivationDuration", NULL);
+                time = amxd_object_get_value(uint32_t, instance_obj, "AutoDisableDuration", NULL);
                 retval = amxp_proc_ctrl_start(dropbear_ctrl, time, &settings);
                 if(retval == 0) {
                     ssh_server_update_status(instance_obj, (void*) "Running");
@@ -507,7 +507,7 @@ void _ssh_server_duration_changed(UNUSED const char* const event_name,
     when_null(event_data, exit);
     server = amxd_dm_signal_get_object(ssh_server_get_dm(), event_data);
     if(server) {
-        uint32_t time = GETP_UINT32(event_data, "parameters.ActivationDuration.to");
+        uint32_t time = GETP_UINT32(event_data, "parameters.AutoDisableDuration.to");
         ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
         SAH_TRACEZ_INFO(ME, "ssh_server_duration_changed: duration: %d", time);
         if(ssh_server) {

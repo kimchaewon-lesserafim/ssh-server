@@ -253,7 +253,7 @@ The configuration parameters are:
 - `AllowPasswordLogin` - Users can login using a password.
 - `AllowRootLogin` - If set to true, it will be possible to login as root user.
 - `AllowRootPasswordLogin` - If set to true, it will be possible to login using the root passwor. This setting has no effect when `AllowRootLogin` is set to false.
-- `ActivationDuration` - time in minutes that the `dropbear` application will be running. When the duration time expires, the `dropbear` application is stopped, including all open sessions. 
+- `AutoDisableDuration` - time in minutes that the `dropbear` application will be running. When the duration time expires, the `dropbear` application is stopped, including all open sessions. 
 - `Port` - the port on which the `dropbear` application listens for incoming connections
 - `SourcePrefix` - address on which the `dropbear` application listens for incoming connections. When an empty string, listens on all addresses.
 - `Enable` - When set to true a `dropbear` application is launched, when set to `false` the running application is stopped.
@@ -262,7 +262,7 @@ The status parameters are:
 - `Status` - Current (or last) status of the `dropbear` application. The possible statuses are:
     - `Disabled` - when the `Enable` flag is set to `false` while the application was not running. Is also the initial (default) state.
     - `Running` - when the `Enable` flag is set to `true` and the `dropbear` application was started successful.
-    - `Stopped` - the `dropbear` application was stopped. Either due to external reasons, or due to `timeout` (see parameter `ActivationDuration)
+    - `Stopped` - the `dropbear` application was stopped. Either due to external reasons, or due to `timeout` (see parameter `AutoDisableDuration)
     - `Error` - the `dropbear` application failed to start.
 
 - `ActivationDate` - when active (`dropbeaar` application is running), this is the data and time when the `dropbear` application was launched. When inactive this parameter will be set to the `unknown time`
@@ -286,7 +286,7 @@ $ ubus call SSH.Server.1 get
 {
         "SSH.Server.1.": {
                 "Port": 22,
-                "ActivationDuration": 0,
+                "AutoDisableDuration": 0,
                 "Status": "Running",
                 "AllowPasswordLogin": true,
                 "AllowRootLogin": true,
@@ -304,7 +304,7 @@ $ ubus call SSH.Server.2 get
 {
         "SSH.Server.2.": {
                 "Port": 22,
-                "ActivationDuration": 0,
+                "AutoDisableDuration": 0,
                 "Status": "Disabled",
                 "AllowPasswordLogin": true,
                 "AllowRootLogin": true,
@@ -367,7 +367,7 @@ This file contains event callback functions. These event callback functions are 
 
     on event "dm:object-changed" call ssh_server_duration_changed
         filter 'path matches "SSH\.Server\.[0-9]+\." && 
-                contains("parameters.ActivationDuration")';
+                contains("parameters.AutoDisableDuration")';
 
     on event "dm:object-changed" call ssh_server_settings_changed
         filter 'path matches "SSH\.Server\.[0-9]+\." && 
@@ -417,7 +417,7 @@ This file contains event callback functions. These event callback functions are 
         }
     }
     ``` 
-- `ssh_server_duration_changed` is called when the `ActivationDuration` parameter is changed. If will restart the active `amxp_proc_ctrl_t` timer. When that timer expires the `dropbear` application is stopped.
+- `ssh_server_duration_changed` is called when the `AutoDisableDuration` parameter is changed. If will restart the active `amxp_proc_ctrl_t` timer. When that timer expires the `dropbear` application is stopped.
    ```C
    amxp_proc_ctrl_set_active_duration(dropbear_ctrl, time);
    ```
@@ -518,7 +518,7 @@ setting_map_t mapper[] = {
     { "AllowRootPasswordLogin", CONFIG_ALLOW_ROOT_PWD_LOGIN },
     { "Port", CONFIG_PORT },
     { "SourcePrefix", CONFIG_ADDRESS },
-    { "ActivationDuration", CONFIG_DURATION },
+    { "AutoDisableDuration", CONFIG_DURATION },
     { NULL, NULL }
 };
 ```

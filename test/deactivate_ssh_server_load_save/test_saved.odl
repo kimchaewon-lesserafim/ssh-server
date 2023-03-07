@@ -4,7 +4,7 @@
         object Server {
             instance add(2, myserver, Alias = "myserver") {
                 parameter Port = 22;
-                parameter ActivationDuration = 0;
+                parameter AutoDisableDuration = 0;
                 parameter AllowPasswordLogin = true;
                 parameter AllowRootLogin = true;
                 parameter Enable = true;

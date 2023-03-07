@@ -170,12 +170,14 @@
             %persistent bool IPv6AllowEmptySourcePrefix = true;
 
             /**
-             * Server will be disabled after the ActivationDuration elapses
+             * Server will be disabled after the AutoDisableDuration elapses. At the end,
+             * the coressponding Enable parameter of the SSH server instance is automatically
+             * changed to false. 
              * Configuration done in minutes
              * Default is 0. Means activation is endless
-             * @version 1.0
+             * @version 10.1
              */
-            %persistent uint32 ActivationDuration = 0;
+            %persistent uint32 AutoDisableDuration = 0;
 
             /**
              * Activation date
@@ -220,7 +222,7 @@
 
     on event "dm:object-changed" call ssh_server_duration_changed
         filter 'path matches "SSH\.Server\.[0-9]+\.$" && 
-                contains("parameters.ActivationDuration")';
+                contains("parameters.AutoDisableDuration")';
     on event "dm:object-changed" call ssh_server_interface_changed
         filter 'path matches "SSH\.Server\.[0-9]+\.$" &&
                 (contains("parameters.Interface") || contains("parameters.IPVersion") )';

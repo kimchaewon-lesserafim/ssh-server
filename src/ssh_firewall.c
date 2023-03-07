@@ -256,7 +256,7 @@ int ssh_server_enable_fw_services(amxd_object_t* server) {
     when_null(ssh_server, exit);
     intf = amxd_object_get_value(cstring_t, server, "Interface", NULL);
     port = amxd_object_get_value(uint32_t, server, "Port", NULL);
-    allowed_ipv6_srcprefix = amxd_object_get_value(cstring_t, server, "Ipv6AllowedSourcePrefix", NULL);
+    allowed_ipv6_srcprefix = amxd_object_get_value(cstring_t, server, "IPv6AllowedSourcePrefix", NULL);
     allowed_ipv4_srcprefix = amxd_object_get_value(cstring_t, server, "IPv4AllowedSourcePrefix", NULL);
     IPv6SourcePrefixNonEmpty = amxd_object_get_value(bool, server, "IPv6AllowEmptySourcePrefix", false);
     SourcePrefixNonEmpty = amxd_object_get_value(bool, server, "IPv4AllowEmptySourcePrefix", false);

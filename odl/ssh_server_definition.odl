@@ -161,7 +161,7 @@
              * Used by the firewall to restrict access to the list of IPv6 prefixes 
              * @version 1.0
              */
-            %persistent csv_string Ipv6AllowedSourcePrefix = "";
+            %persistent csv_string IPv6AllowedSourcePrefix = "";
 
             /**
              * Allow or not allow to configure an empty IPv6AllowedSourcePrefix list
@@ -226,7 +226,7 @@
                 (contains("parameters.Interface") || contains("parameters.IPVersion") )';
     on event "dm:object-changed" call ssh_server_settings_changed
         filter 'path matches "SSH\.Server\.[0-9]+\.$" && 
-                (contains("parameters.MaxAuthTries") || contains("parameters.AllowRootPasswordLogin") || contains("parameters.AllowRootLogin") || contains("parameters.AllowPasswordLogin") || contains("parameters.Port") || contains("parameters.IPv4AllowedSourcePrefix") || contains("parameters.Ipv6AllowedSourcePrefix") || contains("parameters.IPv4AllowEmptySourcePrefix") || contains("parameters.IPv6AllowEmptySourcePrefix") )';
+                (contains("parameters.MaxAuthTries") || contains("parameters.AllowRootPasswordLogin") || contains("parameters.AllowRootLogin") || contains("parameters.AllowPasswordLogin") || contains("parameters.Port") || contains("parameters.IPv4AllowedSourcePrefix") || contains("parameters.IPv6AllowedSourcePrefix") || contains("parameters.IPv4AllowEmptySourcePrefix") || contains("parameters.IPv6AllowEmptySourcePrefix") )';
     on event "dm:instance-added" call ssh_server_authorized_keys_changed
         filter 'path matches "SSH\.Server\.[0-9]+\.AuthorizedKey\.$"';
     on event "dm:instance-removed" call ssh_server_authorized_keys_changed

@@ -65,16 +65,22 @@
             }
 
             /**
-             * Interface on which the server is listening for SSH remote login requests 
-             * @version 1.0
+             * Interface on which the server is listening for SSH remote login requests.
+             * Needs to be present at IP.Interface.<Interface>
+             * @version 10.1
              */
-            %persistent string Interface;
+            %persistent string Interface {
+                on action validate call check_maximum_length 256;
+            }
 
             /**
              * Port on which the server is listening for SSH remote login requests
-             * @version 1.0
+             * @version 10.1
              */
-            %persistent uint32 Port = 22;
+            %persistent uint32 Port = 22 {
+                on action validate call check_minimum 1;
+                on action validate call check_maximum 65535;
+            }
 
             /**
              * When the session is inactive, it is automatically terminated
@@ -96,15 +102,15 @@
 
             /**
              * SSH client may or may not login as root 
-             * @version 1.0
+             * @version 10.1
              */ 
-            %persistent bool AllowRootLogin = true;
+            %persistent bool AllowRootLogin = false;
 
             /**
              * SSH Client may or may not login with a password 
-             * @version 1.0
+             * @version 10.1
              */
-            %persistent bool AllowPasswordLogin = true;
+            %persistent bool AllowPasswordLogin = false;
 
             /**
              * SSH Client may or may not login as root with a password
@@ -114,9 +120,9 @@
 
             /**
              * Maximum authentication tries allowed before disconnect 
-             * @version 1.0
+             * @version 10.1
              */
-            %persistent uint32 MaxAuthTries = 10; 
+            %persistent uint32 MaxAuthTries = 3; 
 
             /**
              * AuthorizedKey table

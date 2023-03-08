@@ -146,28 +146,30 @@
             }
 
             /**
+             * Allow access from any IPv4 address. The source prefixes defined in 
+             * IPv4AllowedSourcePrefix will be ignored.	
+             * @version 10.1
+             */
+            %persistent bool AllowAllIPv4 = false;
+
+            /**
              * Used by the firewall to restrict access to the list of IPv4 prefixes 
              * @version 1.0
              */
             %persistent csv_string IPv4AllowedSourcePrefix = "";
-    
+
             /**
-             * Allow or not allow to configure an empty IPv4AllowedSourcePrefix list 
-             * @version 1.0
+             * Allow access from any IPv6 address. The source prefixes defined in 
+             * IPv6AllowedSourcePrefix will be ignored.	
+             * @version 10.1
              */
-            %persistent bool IPv4AllowEmptySourcePrefix = true;
+            %persistent bool AllowAllIPv6 = false;
 
             /**
              * Used by the firewall to restrict access to the list of IPv6 prefixes 
              * @version 1.0
              */
             %persistent csv_string IPv6AllowedSourcePrefix = "";
-
-            /**
-             * Allow or not allow to configure an empty IPv6AllowedSourcePrefix list
-             * @version 1.0
-             */
-            %persistent bool IPv6AllowEmptySourcePrefix = true;
 
             /**
              * Server will be disabled after the AutoDisableDuration elapses. At the end,

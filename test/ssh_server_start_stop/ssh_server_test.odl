@@ -6,10 +6,14 @@ include "../../odl/ssh_server_definition.odl";
             parameter Enable = true;
             parameter Interface = "lan";
             parameter Port = 2222;
+            parameter AllowAllIPv4 = true;
+            parameter AllowAllIPv6 = true;
         }
         instance add (0,"") {
             parameter Port = 2223;
             parameter Interface = "lan";
+            parameter AllowAllIPv4 = true;
+            parameter AllowAllIPv6 = true;
         }
     }
 }

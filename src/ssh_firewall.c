@@ -247,8 +247,8 @@ int ssh_server_enable_fw_services(amxd_object_t* server) {
     char* intf = NULL;
     char* allowed_ipv6_srcprefix = NULL;
     char* allowed_ipv4_srcprefix = NULL;
-    bool IPv6SourcePrefixNonEmpty = false;
-    bool SourcePrefixNonEmpty = false;
+    bool allowallipv4 = false;
+    bool allowallipv6 = false;
 
     ssh_server_instance_t* ssh_server = NULL;
     when_null(server, exit);
@@ -258,21 +258,21 @@ int ssh_server_enable_fw_services(amxd_object_t* server) {
     port = amxd_object_get_value(uint32_t, server, "Port", NULL);
     allowed_ipv6_srcprefix = amxd_object_get_value(cstring_t, server, "IPv6AllowedSourcePrefix", NULL);
     allowed_ipv4_srcprefix = amxd_object_get_value(cstring_t, server, "IPv4AllowedSourcePrefix", NULL);
-    IPv6SourcePrefixNonEmpty = amxd_object_get_value(bool, server, "IPv6AllowEmptySourcePrefix", false);
-    SourcePrefixNonEmpty = amxd_object_get_value(bool, server, "IPv4AllowEmptySourcePrefix", false);
+    allowallipv6 = amxd_object_get_value(bool, server, "AllowAllIPv6", false);
+    allowallipv4 = amxd_object_get_value(bool, server, "AllowAllIPv4", false);
     ipversion = amxd_object_get_value(uint8_t, server, "IPVersion", &status);
     if(status != amxd_status_ok) {
         SAH_TRACEZ_ERROR(ME, "Can not fetch ipversion from datamodel");
         ipversion = 4;
     }
     if((ipversion == 0) || (ipversion == 4)) {
-        if((!SourcePrefixNonEmpty) && (!allowed_ipv4_srcprefix || !*allowed_ipv4_srcprefix)) {
+        if((!allowallipv4) && (!allowed_ipv4_srcprefix || !*allowed_ipv4_srcprefix)) {
             SAH_TRACEZ_ERROR(ME, "Empty IPv4prefix not allowed");
             goto exit;
         }
     }
     if((ipversion == 0) || (ipversion == 6)) {
-        if((!IPv6SourcePrefixNonEmpty) && (!allowed_ipv6_srcprefix || !*allowed_ipv6_srcprefix)) {
+        if((!allowallipv6) && (!allowed_ipv6_srcprefix || !*allowed_ipv6_srcprefix)) {
             SAH_TRACEZ_ERROR(ME, "Empty IPv6prefix not allowed");
             goto exit;
         }

@@ -128,6 +128,32 @@ int dropbear_ctrl_build_cmd(amxc_array_t* cmd, amxc_var_t* settings) {
         amxc_string_clean(&intf_cfg);
     }
 
+// Only in dropbear 2022, not in 2019
+    {
+        uint32_t keepalive = GET_UINT32(settings, CFG_KEEP_ALIVE);
+        amxc_string_t ka_cfg;
+        amxc_string_init(&ka_cfg, 0);
+        SAH_TRACEZ_INFO(ME, "keepalive:%d", keepalive);
+        amxc_string_setf(&ka_cfg, "-K%d", keepalive);
+        amxc_array_append_data(cmd, strdup(ka_cfg.buffer));
+        SAH_TRACEZ_INFO(ME, "keepalive arg: %s", ka_cfg.buffer);
+
+        amxc_string_clean(&ka_cfg);
+    }
+    
+// Only in dropbear 2022, not in 2019
+    {
+        uint32_t idle_timeout = GET_UINT32(settings, CFG_IDLE_TIMEOUT);
+        amxc_string_t it_cfg;
+        amxc_string_init(&it_cfg, 0);
+        SAH_TRACEZ_INFO(ME, "idle_timeout:%d", idle_timeout);
+        amxc_string_setf(&it_cfg, "-I%d", idle_timeout);
+        amxc_array_append_data(cmd, strdup(it_cfg.buffer));
+        SAH_TRACEZ_INFO(ME, "idle_timeout arg: %s", it_cfg.buffer);
+
+        amxc_string_clean(&it_cfg);
+    }
+
     for(uint32_t i = 0; i < amxc_array_capacity(cmd); i++) {
         SAH_TRACEZ_INFO(ME, "dropbear cmd arg: %s",
                         (const char*) amxc_array_it_get_data(amxc_array_get_at(cmd, i)));

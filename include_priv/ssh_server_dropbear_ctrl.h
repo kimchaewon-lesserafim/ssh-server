@@ -72,6 +72,8 @@ extern "C"
 #define CFG_MAX_AUTH_TRIES "max_auth_tries"
 #define CFG_PORT "port"
 #define CFG_INTERFACE "interface"
+#define CFG_KEEP_ALIVE "keepalive"
+#define CFG_IDLE_TIMEOUT "idle_timeout"
 
 // command builder
 int PRIVATE dropbear_ctrl_build_cmd(amxc_array_t* cmd, amxc_var_t* settings);

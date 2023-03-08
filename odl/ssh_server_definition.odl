@@ -75,7 +75,25 @@
              * @version 1.0
              */
             %persistent uint32 Port = 22;
-         
+
+            /**
+             * When the session is inactive, it is automatically terminated
+             * after IdleTimeout amount of seconds. A value of 0 disables this feature.	
+             * @version 10.1
+             */
+            %persistent uint32 IdleTimeout = 180 {
+                on action validate call check_minimum 0;
+            }
+
+            /**
+             * Every amount of KeepAlive seconds a keep alive message is sent.
+             * A value of 0 disables this feature.	
+             * @version 10.1
+             */
+            %persistent uint32 KeepAlive = 300 {
+                on action validate call check_minimum 0;
+            }
+
             /**
              * SSH client may or may not login as root 
              * @version 1.0

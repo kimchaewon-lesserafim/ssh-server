@@ -73,6 +73,8 @@ void ssh_server_fetch_settings(amxd_object_t* instance, amxc_var_t* settings) {
         {"AllowRootPasswordLogin", CFG_ALLOW_ROOT_PWD_LOGIN},
         {"MaxAuthTries", CFG_MAX_AUTH_TRIES},
         {"Port", CFG_PORT},
+        {"KeepAlive", CFG_KEEP_ALIVE},
+        {"IdleTimeout", CFG_IDLE_TIMEOUT},
         {NULL, NULL}
     };
 

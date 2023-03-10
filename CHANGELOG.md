@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.4.0 - 2023-03-10(15:00:17 +0000)
+
+### Other
+
+- [SSH][IPv6] SSH can't connect to IPv6 link-local addresse(LLA) of hgw
+
 ## Release v0.3.19 - 2023-02-23(09:53:18 +0000)
 
 ### Other

@@ -165,16 +165,12 @@ void __wrap_netmodel_cleanup(void);
 
 char dummy_query;
 
-netmodel_query_t* __wrap_netmodel_openQuery_getAddrs(const char* intf,
-                                                     const char* subscriber,
-                                                     const char* flag,
-                                                     const char* traverse,
-                                                     netmodel_callback_t handler,
-                                                     void* userdata);
-amxc_var_t* __wrap_netmodel_getFirstParameter(const char* intf,
-                                              const char* name,
-                                              const char* flag,
-                                              const char* traverse);
+netmodel_query_t* __wrap_netmodel_openQuery_getFirstParameter(const char* intf,
+                                                              const char* subscriber,
+                                                              const char* flag,
+                                                              const char* traverse,
+                                                              netmodel_callback_t handler,
+                                                              void* userdata);
 void __wrap_netmodel_closeQuery(netmodel_query_t* const netmodel_query);
 
 
@@ -221,22 +217,6 @@ void __wrap_netmodel_cleanup(void) {
     return;
 }
 
-static int check_expression(const char* flag) {
-    printf("ipversion: %d expression in query: %s\n", ipversion, flag);
-    switch(ipversion) {
-    case 0: {
-        return strcmp(flag, QUERY_IPV4_AND_IPV6_GETADDR_EXPRESSION);
-    }
-    case 4: {
-        return strcmp(flag, QUERY_IPV4_GETADDR_EXPRESSION);
-    }
-    case 6: {
-        return strcmp(flag, QUERY_IPV6_GETADDR_EXPRESSION);
-    }
-    }
-    return 1;
-}
-
 static int check_firewall_ids(ssh_server_instance_t* ssh_server) {
     printf("ipversion: %d ipv6_fw_serviceid: %s ipv4_fw_serviceid: %s\n", ipversion, ssh_server->ipv6_fw_serviceid, ssh_server->ipv4_fw_serviceid);
     switch(ipversion) {
@@ -265,45 +245,26 @@ static int check_firewall_ids(ssh_server_instance_t* ssh_server) {
     return 1;
 }
 
-
-netmodel_query_t* __wrap_netmodel_openQuery_getAddrs(const char* intf,
-                                                     const char* subscriber,
-                                                     const char* flag,
-                                                     const char* traverse,
-                                                     netmodel_callback_t handler,
-                                                     void* userdata) {
+netmodel_query_t* __wrap_netmodel_openQuery_getFirstParameter(const char* intf,
+                                                              const char* subscriber,
+                                                              const char* flag,
+                                                              const char* traverse,
+                                                              netmodel_callback_t handler,
+                                                              void* userdata) {
     when_str_empty(intf, leave);
     when_str_empty(subscriber, leave);
     when_str_empty(flag, leave);
     when_str_empty(traverse, leave);
     when_null(handler, leave);
     when_null(userdata, leave);
-    assert_int_equal(check_expression(flag), 0);
     return((netmodel_query_t*) &dummy_query);
 leave:
     return NULL;
 }
+
 void __wrap_netmodel_closeQuery(UNUSED netmodel_query_t* const netmodel_query) {
     return;
 }
-
-amxc_var_t* __wrap_netmodel_getFirstParameter(const char* intf,
-                                              const char* name,
-                                              const char* flag,
-                                              const char* traverse) {
-    when_str_empty(intf, leave);
-    when_str_empty(name, leave);
-    when_str_empty(flag, leave);
-    when_str_empty(traverse, leave);
-    amxc_var_t* var;
-    amxc_var_new(&var);
-    amxc_var_set(cstring_t, var, name);
-    return var;
-leave:
-    return NULL;
-
-}
-
 
 int __wrap_amxp_proc_ctrl_new(amxp_proc_ctrl_t** proc, amxp_proc_ctrl_cmd_t cmd_build_fn) {
     int retval = -1;
@@ -390,16 +351,13 @@ int __wrap_amxp_proc_ctrl_stop(amxp_proc_ctrl_t* proc) {
     return rv;
 }
 
-static void ip_getaddrs_cb_ext(const char* addr, ssh_server_instance_t* ssh_server) {
+static void intf_getfirst_cb_ext(const char* intf, ssh_server_instance_t* ssh_server) {
     amxc_var_t data;
     amxc_var_init(&data);
-    amxc_var_set_type(&data, AMXC_VAR_ID_LIST);
-    amxc_var_t* addrvar = amxc_var_add_new(&data);
-    amxc_var_set_type(addrvar, AMXC_VAR_ID_HTABLE);
-    amxc_var_add_key(cstring_t, addrvar, "Address", addr);
-    ip_getaddrs_cb(NULL,
-                   &data,
-                   ssh_server);
+    amxc_var_set(cstring_t, &data, intf);
+    intf_getfirst_cb(NULL,
+                     &data,
+                     ssh_server);
     amxc_var_clean(&data);
 }
 
@@ -473,7 +431,7 @@ void test_ssh_server_instances_have_dropbear_ctrl(UNUSED void** state) {
     /* embed an empty ip address transition in the test */
 
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
-    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
+    intf_getfirst_cb_ext("lan", ssh_server);
     handle_events();
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);
     assert_string_equal(status, "Running");
@@ -481,13 +439,13 @@ void test_ssh_server_instances_have_dropbear_ctrl(UNUSED void** state) {
 
     assert_int_equal(check_firewall_ids(ssh_server), 0);
 
-    ip_getaddrs_cb_ext("", ssh_server);
+    intf_getfirst_cb_ext("", ssh_server);
     handle_events();
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);
     assert_string_equal(status, "Stopped");
     free(status);
 
-    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
+    intf_getfirst_cb_ext("lan", ssh_server);
     handle_events();
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);
     assert_string_equal(status, "Running");
@@ -522,7 +480,7 @@ void test_ssh_server_can_be_started(UNUSED void** state) {
     free(status);
 
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
-    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
+    intf_getfirst_cb_ext("lan", ssh_server);
 
     handle_events();
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);
@@ -576,7 +534,7 @@ void test_ssh_server_status_is_error_when_failed_to_start(UNUSED void** state) {
 
     handle_events();
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
-    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
+    intf_getfirst_cb_ext("lan", ssh_server);
 
 
     handle_events();
@@ -696,7 +654,7 @@ void test_ssh_servers_are_stopped_when_service_is_disabled(UNUSED void** state) 
     free(status);
 
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
-    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
+    intf_getfirst_cb_ext("lan", ssh_server);
 
     handle_events();
 
@@ -712,7 +670,7 @@ void test_ssh_servers_are_stopped_when_service_is_disabled(UNUSED void** state) 
     free(status);
 
     ssh_server = (ssh_server_instance_t*) server->priv;
-    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
+    intf_getfirst_cb_ext("lan", ssh_server);
 
     handle_events();
 
@@ -810,7 +768,7 @@ void test_ssh_servers_are_started_when_service_is_enabled(UNUSED void** state) {
     assert_true(amxd_object_get_value(bool, server, "Enable", NULL));
 
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
-    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
+    intf_getfirst_cb_ext("lan", ssh_server);
 
     handle_events();
 
@@ -826,7 +784,7 @@ void test_ssh_servers_are_started_when_service_is_enabled(UNUSED void** state) {
     assert_true(amxd_object_get_value(bool, server, "Enable", NULL));
 
     ssh_server = (ssh_server_instance_t*) server->priv;
-    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
+    intf_getfirst_cb_ext("lan", ssh_server);
 
     handle_events();
 
@@ -921,7 +879,7 @@ void test_ssh_server_is_not_restarted_if_auto_restart_is_off(UNUSED void** state
 
 
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
-    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
+    intf_getfirst_cb_ext("lan", ssh_server);
 
     handle_events();
 
@@ -998,7 +956,7 @@ void test_ssh_server_is_restarted_if_settings_changed(UNUSED void** state) {
     assert_string_equal(status, "Enabled");
     free(status);
 
-    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
+    intf_getfirst_cb_ext("lan", ssh_server);
     handle_events();
 
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);
@@ -1024,7 +982,7 @@ void test_ssh_server_is_restarted_if_settings_changed(UNUSED void** state) {
     assert_string_equal(status, "Enabled");
     free(status);
 
-    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
+    intf_getfirst_cb_ext("lan", ssh_server);
     handle_events();
 
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);

@@ -159,24 +159,14 @@ bool __wrap_netmodel_initialize(void);
 void __wrap_netmodel_cleanup(void);
 
 char dummy_query;
-netmodel_query_t* __wrap_netmodel_openQuery_luckyAddrAddress(const char* intf,
-                                                             const char* subscriber,
-                                                             const char* flag,
-                                                             const char* traverse,
-                                                             netmodel_callback_t handler,
-                                                             void* userdata);
 
-netmodel_query_t* __wrap_netmodel_openQuery_getAddrs(const char* intf,
-                                                     const char* subscriber,
-                                                     const char* flag,
-                                                     const char* traverse,
-                                                     netmodel_callback_t handler,
-                                                     void* userdata);
+netmodel_query_t* __wrap_netmodel_openQuery_getFirstParameter(const char* intf,
+                                                              const char* subscriber,
+                                                              const char* flag,
+                                                              const char* traverse,
+                                                              netmodel_callback_t handler,
+                                                              void* userdata);
 
-amxc_var_t* __wrap_netmodel_getFirstParameter(const char* intf,
-                                              const char* name,
-                                              const char* flag,
-                                              const char* traverse);
 void __wrap_netmodel_closeQuery(netmodel_query_t* const netmodel_query);
 
 int __wrap_amxp_proc_ctrl_new(amxp_proc_ctrl_t** proc, amxp_proc_ctrl_cmd_t cmd_build_fn);
@@ -222,29 +212,12 @@ void __wrap_netmodel_cleanup(void) {
     return;
 }
 
-netmodel_query_t* __wrap_netmodel_openQuery_luckyAddrAddress(const char* intf,
-                                                             const char* subscriber,
-                                                             const char* flag,
-                                                             const char* traverse,
-                                                             netmodel_callback_t handler,
-                                                             void* userdata) {
-    when_str_empty(intf, leave);
-    when_str_empty(subscriber, leave);
-    when_str_empty(flag, leave);
-    when_str_empty(traverse, leave);
-    when_null(handler, leave);
-    when_null(userdata, leave);
-    return((netmodel_query_t*) &dummy_query);
-leave:
-    return NULL;
-}
-
-netmodel_query_t* __wrap_netmodel_openQuery_getAddrs(const char* intf,
-                                                     const char* subscriber,
-                                                     const char* flag,
-                                                     const char* traverse,
-                                                     netmodel_callback_t handler,
-                                                     void* userdata) {
+netmodel_query_t* __wrap_netmodel_openQuery_getFirstParameter(const char* intf,
+                                                              const char* subscriber,
+                                                              const char* flag,
+                                                              const char* traverse,
+                                                              netmodel_callback_t handler,
+                                                              void* userdata) {
     when_str_empty(intf, leave);
     when_str_empty(subscriber, leave);
     when_str_empty(flag, leave);
@@ -260,33 +233,13 @@ void __wrap_netmodel_closeQuery(UNUSED netmodel_query_t* const netmodel_query) {
     return;
 }
 
-amxc_var_t* __wrap_netmodel_getFirstParameter(const char* intf,
-                                              const char* name,
-                                              const char* flag,
-                                              const char* traverse) {
-    when_str_empty(intf, leave);
-    when_str_empty(name, leave);
-    when_str_empty(flag, leave);
-    when_str_empty(traverse, leave);
-    amxc_var_t* var;
-    amxc_var_new(&var);
-    amxc_var_set(cstring_t, var, name);
-    return var;
-leave:
-    return NULL;
-
-}
-
-static void ip_getaddrs_cb_ext(const char* addr, ssh_server_instance_t* ssh_server) {
+static void intf_getfirst_cb_ext(const char* addr, ssh_server_instance_t* ssh_server) {
     amxc_var_t data;
     amxc_var_init(&data);
-    amxc_var_set_type(&data, AMXC_VAR_ID_LIST);
-    amxc_var_t* addrvar = amxc_var_add_new(&data);
-    amxc_var_set_type(addrvar, AMXC_VAR_ID_HTABLE);
-    amxc_var_add_key(cstring_t, addrvar, "Address", addr);
-    ip_getaddrs_cb(NULL,
-                   &data,
-                   ssh_server);
+    amxc_var_set(cstring_t, &data, addr);
+    intf_getfirst_cb(NULL,
+                     &data,
+                     ssh_server);
     amxc_var_clean(&data);
 }
 
@@ -434,7 +387,7 @@ void test_ssh_monitors_session(UNUSED void** state) {
     free(status);
 
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
-    ip_getaddrs_cb_ext("192.168.1.1", ssh_server);
+    intf_getfirst_cb_ext("lan", ssh_server);
     handle_events();
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);
     assert_string_equal(status, "Running");

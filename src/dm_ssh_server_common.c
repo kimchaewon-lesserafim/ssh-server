@@ -84,23 +84,15 @@ void ssh_server_fetch_settings(amxd_object_t* instance, amxc_var_t* settings) {
         amxc_var_t* setting = GET_ARG(&data, mapper[i].param_name);
         amxc_var_set_key(settings, mapper[i].setting_name, setting, AMXC_VAR_FLAG_DEFAULT);
     }
-    amxc_var_t* ip_list;
-    ip_list = amxc_var_add_key(amxc_llist_t, settings, CFG_ADDRESS, NULL);
+
+    amxc_var_clean(&data);
 
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) instance->priv;
-    if(!amxc_string_is_empty(&ssh_server->ipaddr_str)) {
-        amxc_llist_t list;
-        amxc_llist_init(&list);
-        amxc_string_split_to_llist(&ssh_server->ipaddr_str,
-                                   &list,
-                                   ',');
-        amxc_llist_for_each(it, &list) {
-            amxc_string_t* part = amxc_string_from_llist_it(it);
-            const char* txt_part = amxc_string_get(part, 0);
-            amxc_var_add(cstring_t, ip_list, txt_part);
-        }
-        amxc_llist_clean(&list, amxc_string_list_it_free);
-    }
-    amxc_var_clean(&data);
+
+    amxc_var_t* intf = NULL;
+    amxc_var_new(&intf);
+    amxc_var_set(cstring_t, intf, amxc_string_get(&ssh_server->intf_str, 0));
+
+    amxc_var_set_key(settings, CFG_INTERFACE, intf, AMXC_VAR_FLAG_DEFAULT);
 }
 

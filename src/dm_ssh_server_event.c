@@ -139,7 +139,7 @@ static int ssh_server_enable(UNUSED amxd_object_t* templ,
         intf = amxd_object_get_value(cstring_t, server, "Interface", NULL);
         when_str_empty(intf, error);
         retval = ssh_server_open_netmodel_queries(ssh_server, intf,
-                                                  ip_getaddrs_cb);
+                                                  intf_getfirst_cb);
         when_failed(retval, error);
         free(intf);
     } else {
@@ -289,67 +289,48 @@ exit:
     return;
 }
 
-void ip_getaddrs_cb(UNUSED const char* sig_name,
-                    const amxc_var_t* data,
-                    void* priv) {
+void intf_getfirst_cb(UNUSED const char* sig_name,
+                      const amxc_var_t* data,
+                      void* priv) {
 
-    bool changed = false;
-    SAH_TRACEZ_INFO(ME, "ip_getaddrs_cb");
+    SAH_TRACEZ_INFO(ME, "intf_getfirst_cb");
     ssh_server_instance_t* server = NULL;
+    bool changed = false;
+    amxc_string_t intf_str;
+    amxc_string_init(&intf_str, 0);
 
     when_null(data, exit);
     when_null(priv, exit);
-    server = (ssh_server_instance_t*) priv;
-    {
-        const amxc_llist_t* list = amxc_var_constcast(amxc_llist_t, data);
-        bool first = true;
-        amxc_string_t ipaddr_str;
-        amxc_string_init(&ipaddr_str, 0);
+    amxc_string_set(&intf_str, GET_CHAR(data, NULL));
 
-        if(amxc_llist_is_empty(list)) {
-            if(!amxc_string_is_empty(&server->ipaddr_str)) {
-                changed = true;
-            }
-        } else {
-            amxc_llist_for_each(it, list) {
-                amxc_var_t* addrvar = amxc_var_from_llist_it(it);
-                const char* ipaddr = GET_CHAR(addrvar, "Address");
-                if(first) {
-                    amxc_string_append(&ipaddr_str, ipaddr, strlen(ipaddr));
-                    first = false;
-                } else {
-                    amxc_string_appendf(&ipaddr_str, ",%s", ipaddr);
-                }
-                SAH_TRACEZ_INFO(ME, "ipstr: %s", ipaddr_str.buffer);
-            }
-            SAH_TRACEZ_INFO(ME, "old ipaddrs: %s new ipaddrs: %s",
-                            server->ipaddr_str.buffer,
-                            ipaddr_str.buffer);
-            if((amxc_string_is_empty(&server->ipaddr_str) &&
-                !amxc_string_is_empty(&ipaddr_str)) ||
-               (!amxc_string_is_empty(&server->ipaddr_str) &&
-                amxc_string_is_empty(&ipaddr_str)) ||
-               (strcmp(ipaddr_str.buffer, server->ipaddr_str.buffer))) {
-                SAH_TRACEZ_INFO(ME, "ip addrs changed");
-                changed = true;
-            }
-        }
-        if(!changed) {
-            goto exit2;
-        }
-        if(!amxc_string_is_empty(&server->ipaddr_str)) {
-            ssh_server_stop(NULL, server->object, NULL);
-            amxc_string_clean(&server->ipaddr_str);
-        }
-        if(!amxc_string_is_empty(&ipaddr_str)) {
-            amxc_string_copy(&server->ipaddr_str, &ipaddr_str);
-            ssh_server_start(NULL, server->object, NULL);
-        }
-        SAH_TRACEZ_INFO(ME, "server ipstr: %s", server->ipaddr_str.buffer);
-exit2:
-        amxc_string_clean(&ipaddr_str);
+
+    server = (ssh_server_instance_t*) priv;
+
+    if((amxc_string_is_empty(&server->intf_str) &&
+        !amxc_string_is_empty(&intf_str)) ||
+       (!amxc_string_is_empty(&server->intf_str) &&
+        amxc_string_is_empty(&intf_str)) ||
+       (strcmp(amxc_string_get(&intf_str, 0), amxc_string_get(&server->intf_str, 0)))) {
+        SAH_TRACEZ_INFO(ME, "old intf: %s new intf: %s",
+                        server->intf_str.buffer,
+                        intf_str.buffer);
+        changed = true;
     }
+
+    if(!changed) {
+        goto exit;
+    }
+    if(!amxc_string_is_empty(&server->intf_str)) {
+        ssh_server_stop(NULL, server->object, NULL);
+        amxc_string_clean(&server->intf_str);
+    }
+    if(!amxc_string_is_empty(&intf_str)) {
+        amxc_string_copy(&server->intf_str, &intf_str);
+        ssh_server_start(NULL, server->object, NULL);
+    }
+    SAH_TRACEZ_INFO(ME, "server intf str: %s", server->intf_str.buffer);
 exit:
+    amxc_string_clean(&intf_str);
     return;
 }
 
@@ -359,7 +340,7 @@ static int ssh_server_create(ssh_server_instance_t** ssh_server,
     int retval = -1;
     *ssh_server = calloc(1, sizeof(ssh_server_instance_t));
     when_null(*ssh_server, exit);
-    amxc_string_init(&(*ssh_server)->ipaddr_str, 0);
+    amxc_string_init(&(*ssh_server)->intf_str, 0);
     (*ssh_server)->object = instance;
     instance->priv = *ssh_server;
     retval = amxp_proc_ctrl_new(&(*ssh_server)->proc_ctrl, dropbear_ctrl_build_cmd);
@@ -400,7 +381,7 @@ int ssh_server_initialize(UNUSED amxd_object_t* templ,
         SAH_TRACEZ_INFO(ME, "open queries on intf: %s", intf);
         ssh_server_update_status(instance, (void*) "Enabled");
         retval = ssh_server_open_netmodel_queries(ssh_server, intf,
-                                                  ip_getaddrs_cb);
+                                                  intf_getfirst_cb);
 exit2:
         free(intf);
     }

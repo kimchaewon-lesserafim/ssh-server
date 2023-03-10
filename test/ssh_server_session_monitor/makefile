@@ -15,9 +15,7 @@ MOCK_WRAP = amxp_proc_ctrl_new \
             amxm_execute_function \
             netmodel_initialize \
             netmodel_cleanup \
-            netmodel_openQuery_luckyAddrAddress \
-            netmodel_openQuery_getAddrs \
-            netmodel_getFirstParameter \
+            netmodel_openQuery_getFirstParameter \
             netmodel_closeQuery
              
 

@@ -80,9 +80,9 @@
 void ssh_server_close_netmodel_queries(ssh_server_instance_t* server) {
     SAH_TRACEZ_INFO(ME, "ssh_server close netmodel queries");
     when_null(server, exit);
-    netmodel_closeQuery(server->ip_getaddrsquery);
-    server->ip_getaddrsquery = NULL;
-    amxc_string_clean(&server->ipaddr_str);
+    netmodel_closeQuery(server->intf_getfirstquery);
+    server->intf_getfirstquery = NULL;
+    amxc_string_clean(&server->intf_str);
 exit:
     return;
 }
@@ -91,43 +91,24 @@ int ssh_server_open_netmodel_queries(ssh_server_instance_t* ssh_server,
                                      const char* intf,
                                      netmodel_callback_t ip_handler
                                      ) {
-    uint8_t ipversion = 4;
-    amxd_status_t status = amxd_status_ok;
-    const char* query_expression = NULL;
     SAH_TRACEZ_INFO(ME, "ssh_server open netmodel queries");
     when_null(ssh_server, exit);
     when_null(ssh_server->object, exit);
     when_null(intf, exit);
-    ipversion = amxd_object_get_value(uint8_t, ssh_server->object, "IPVersion", &status);
-    if(status != amxd_status_ok) {
-        SAH_TRACEZ_ERROR(ME, "Can not fetch ipversion from datamodel");
-        ipversion = 4;
-    }
-    switch(ipversion) {
-    case 0:
-        query_expression = "ipv4 || (ipv6 && global && !tentative && permanent)";
-        break;
-    case 4:
-        query_expression = "ipv4";
-        break;
-    case 6:
-        query_expression = "ipv6 && global && !tentative && permanent";
-        break;
-    default:
-        query_expression = "ipv4";
-        SAH_TRACEZ_ERROR(ME, "unknown version configured, defaults ipv4");
-    }
 
-    if(ssh_server->ip_getaddrsquery != NULL) {
+    if(ssh_server->intf_getfirstquery != NULL) {
         ssh_server_close_netmodel_queries(ssh_server);
     }
-    ssh_server->ip_getaddrsquery = netmodel_openQuery_getAddrs(intf,
-                                                               ME,
-                                                               query_expression,
-                                                               "down",
-                                                               ip_handler,
-                                                               ssh_server);
-    when_null_trace(ssh_server->ip_getaddrsquery, error, ERROR, "ip query failure");
+
+    ssh_server->intf_getfirstquery = netmodel_openQuery_getFirstParameter(intf,
+                                                                          ME,
+                                                                          "NetDevName",
+                                                                          "netdev-bound",
+                                                                          "down",
+                                                                          ip_handler,
+                                                                          ssh_server);
+
+    when_null_trace(ssh_server->intf_getfirstquery, error, ERROR, "intf query failure");
     return 0;
 error:
     SAH_TRACEZ_ERROR(ME, "ssh_server queries failed on server instance: %s",

@@ -71,7 +71,7 @@ extern "C"
 #define CFG_ALLOW_ROOT_PWD_LOGIN "allow_root_password_login"
 #define CFG_MAX_AUTH_TRIES "max_auth_tries"
 #define CFG_PORT "port"
-#define CFG_ADDRESS "address"
+#define CFG_INTERFACE "interface"
 
 // command builder
 int PRIVATE dropbear_ctrl_build_cmd(amxc_array_t* cmd, amxc_var_t* settings);

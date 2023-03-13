@@ -97,7 +97,7 @@ static int ssh_server_start(UNUSED amxd_object_t* templ,
     ssh_server = (ssh_server_instance_t*) server->priv;
     dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
     time = amxd_object_get_value(uint32_t, server, "AutoDisableDuration", NULL);
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
+    status = amxd_object_get_value(cstring_t, server, "State", NULL);
     when_null(status, exit);
     amxc_var_init(&settings);
     ssh_server_fetch_settings(server, &settings);
@@ -108,12 +108,12 @@ static int ssh_server_start(UNUSED amxd_object_t* templ,
             SAH_TRACEZ_INFO(ME, "start dropbear");
             retval = amxp_proc_ctrl_start(dropbear_ctrl, time, &settings);
             if(retval == 0) {
-                ssh_server_update_status(server, (void*) "Running");
+                ssh_server_update_internal_state(server, (void*) "Running");
                 ssh_server->pid = amxp_subproc_get_pid(dropbear_ctrl->proc);
                 ssh_server_start_monitor();
             } else {
                 ssh_server_disable_fw_services(server);
-                ssh_server_update_status(server, (void*) "Error");
+                ssh_server_update_internal_state(server, (void*) "Error");
             }
         } else {
             ssh_server->proc_ctrl_restart = true;
@@ -133,7 +133,8 @@ static int ssh_server_enable(UNUSED amxd_object_t* templ,
     char* intf = NULL;
 
     when_null(server, exit);
-    ssh_server_update_status(server, (void*) "Enabled");
+    ssh_server_update_internal_state(server, (void*) "Enabled");
+
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
     if(ssh_server) {
         intf = amxd_object_get_value(cstring_t, server, "Interface", NULL);
@@ -151,7 +152,7 @@ static int ssh_server_enable(UNUSED amxd_object_t* templ,
 error:
     free(intf);
     retval = -1;
-    ssh_server_update_status(server, (void*) "Error");
+    ssh_server_update_internal_state(server, (void*) "Error");
 exit:
     return retval;
 }
@@ -182,7 +183,7 @@ static int ssh_server_stop(UNUSED amxd_object_t* templ,
         }
     }
     if((retval == 0) && status && *status) {
-        ssh_server_update_status(server, (void*) status);
+        ssh_server_update_internal_state(server, (void*) status);
     }
 exit:
     return retval;
@@ -205,7 +206,7 @@ static int ssh_server_disable(UNUSED amxd_object_t* templ,
         retval = ssh_server_stop(NULL, server, NULL);
     }
     if((retval == 0) && status && *status) {
-        ssh_server_update_status(server, status);
+        ssh_server_update_internal_state(server, status);
     }
 exit:
     return retval;
@@ -228,7 +229,7 @@ static void ssh_server_proc_disable(UNUSED const char* const event_name,
     SAH_TRACEZ_INFO(ME, "proc disabled: %d", pid);
     server = amxd_dm_findf(dm, "%sSSH.Server.[ PID == %d ].", ssh_server_get_vendor_prefix(), pid);
     if(server != NULL) {
-        ssh_server_update_status(server, (void*) status);
+        ssh_server_update_internal_state(server, (void*) status);
         ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
         ssh_server->proc_ctrl_stopping = false;
         ssh_server->proc_ctrl_restart = false;
@@ -260,7 +261,7 @@ static void ssh_server_proc_stopped(UNUSED const char* const event_name,
             ssh_server->proc_ctrl_stopping = false;
             ssh_server->pid = 0;
             if(!ssh_server->proc_ctrl_restart) {
-                ssh_server_update_status(instance_obj, (void*) status);
+                ssh_server_update_internal_state(instance_obj, (void*) status);
             } else {
                 SAH_TRACEZ_INFO(ME, "restart dropbear for server");
                 amxc_var_t settings;
@@ -274,12 +275,12 @@ static void ssh_server_proc_stopped(UNUSED const char* const event_name,
                 time = amxd_object_get_value(uint32_t, instance_obj, "AutoDisableDuration", NULL);
                 retval = amxp_proc_ctrl_start(dropbear_ctrl, time, &settings);
                 if(retval == 0) {
-                    ssh_server_update_status(instance_obj, (void*) "Running");
+                    ssh_server_update_internal_state(instance_obj, (void*) "Running");
                     ssh_server->pid = amxp_subproc_get_pid(dropbear_ctrl->proc);
                     ssh_server_start_monitor();
                 } else {
                     ssh_server_disable_fw_services(instance_obj);
-                    ssh_server_update_status(instance_obj, (void*) "Error");
+                    ssh_server_update_internal_state(instance_obj, (void*) "Error");
                 }
                 amxc_var_clean(&settings);
             }
@@ -379,7 +380,7 @@ int ssh_server_initialize(UNUSED amxd_object_t* templ,
                              "try to enable ssh instance %s with empty interface",
                              amxd_object_get_name(instance, AMXD_OBJECT_NAMED));
         SAH_TRACEZ_INFO(ME, "open queries on intf: %s", intf);
-        ssh_server_update_status(instance, (void*) "Enabled");
+        ssh_server_update_internal_state(instance, (void*) "Enabled");
         retval = ssh_server_open_netmodel_queries(ssh_server, intf,
                                                   intf_getfirst_cb);
 exit2:
@@ -390,7 +391,7 @@ exit2:
     }
 error:
     ssh_server_close_netmodel_queries(ssh_server);
-    ssh_server_update_status(instance, (void*) "Error");
+    ssh_server_update_internal_state(instance, (void*) "Error");
 exit1:
     return retval;
 }
@@ -429,7 +430,7 @@ void _ssh_toggle(UNUSED const char* const event_name,
     if(ssh) {
         bool enable = GETP_BOOL(event_data, "parameters.Enable.to");
         amxd_instance_cb_t fn = ssh_server_stop;
-        const char* filter = "[Status != 'Stopped'].";
+        const char* filter = "[State != 'Stopped'].";
         const char* status = "Stopped";
         amxd_object_t* servers = NULL;
         if(enable) {
@@ -538,7 +539,7 @@ void _ssh_server_interface_changed(UNUSED const char* const event_name,
             if(ssh_is_enabled) {
                 if(server_enable) {
                     SAH_TRACEZ_INFO(ME, "server enable");
-                    char* status = amxd_object_get_value(cstring_t, server, "Status", NULL);
+                    char* status = amxd_object_get_value(cstring_t, server, "State", NULL);
                     if(strcmp(status, "Disabled")) {
                         ssh_server_disable(NULL, server, NULL);
                     }
@@ -566,7 +567,7 @@ void _ssh_server_settings_changed(UNUSED const char* const event_name,
             amxd_object_t* ssh_servers = amxd_object_get_parent(server);
             amxd_object_t* ssh = amxd_object_get_parent(ssh_servers);
             bool ssh_is_enabled = amxd_object_get_value(bool, ssh, "Enable", NULL);
-            char* status = amxd_object_get_value(cstring_t, server, "Status", NULL);
+            char* status = amxd_object_get_value(cstring_t, server, "State", NULL);
             bool server_enable = amxd_object_get_value(bool, server, "Enable", NULL);
             if(ssh_is_enabled) {
                 if(server_enable) {
@@ -604,7 +605,7 @@ void _ssh_server_authorized_keys_changed(UNUSED const char* const event_name,
     when_null(obj, exit);
     when_null(servers, exit);
     if((start == NULL) || (*start == false)) {
-        amxd_object_for_all(obj, "[Status != 'Disabled'].", ssh_server_disable, NULL);
+        amxd_object_for_all(obj, "[State != 'Disabled'].", ssh_server_disable, NULL);
     }
     ssh_handle_authorized_keys_changed(obj);
     if((start == NULL) || (*start == false)) {

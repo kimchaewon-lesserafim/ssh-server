@@ -87,7 +87,7 @@ const char* PRIVATE ssh_server_get_vendor_prefix(void);
 int PRIVATE ssh_update_status(amxd_object_t* ssh, const char* status);
 
 void PRIVATE ssh_server_fetch_settings(amxd_object_t* instance, amxc_var_t* settings);
-int PRIVATE ssh_server_update_status(amxd_object_t* server, const char* status);
+int PRIVATE ssh_server_update_internal_state(amxd_object_t* server, const char* status);
 int PRIVATE ssh_server_update_sessions(amxd_object_t* server, uint32_t sessions);
 
 int ssh_server_proc_initialize(amxd_object_t* templ,

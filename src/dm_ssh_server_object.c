@@ -67,29 +67,59 @@
 
 #define UNKNOWN_TIME "0001-01-01T00:00:00Z"
 
-int ssh_server_update_status(amxd_object_t* server, const char* status) {
+static int ssh_server_update_status(amxd_object_t* server, const char* status) {
+    amxd_trans_t transaction;
+    int retval = 0;
+    char* current_status = NULL;
+    current_status = amxd_object_get_value(cstring_t, server, "Status", NULL);
+    if(strcmp(current_status, status) == 0) {
+        goto exit;
+    }
+
+    SAH_TRACEZ_INFO(ME, "ssh_server_update_status: from %s to %s", current_status, status);
+    amxd_trans_init(&transaction);
+    amxd_trans_set_attr(&transaction, amxd_tattr_change_ro, true);
+    amxd_trans_select_object(&transaction, server);
+
+    amxd_trans_set_value(cstring_t, &transaction, "Status", status);
+    retval = amxd_trans_apply(&transaction, ssh_server_get_dm());
+    amxd_trans_clean(&transaction);
+exit:
+    free(current_status);
+    return retval;
+}
+
+int ssh_server_update_internal_state(amxd_object_t* server, const char* status) {
     amxd_trans_t transaction;
     int retval = 0;
     amxc_ts_t now;
     char* current_status = NULL;
-    current_status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    SAH_TRACEZ_INFO(ME, "ssh_server_update_status: %s", status);
+    current_status = amxd_object_get_value(cstring_t, server, "State", NULL);
+    SAH_TRACEZ_INFO(ME, "ssh_server_update_internal_state: %s", status);
     amxd_trans_init(&transaction);
     amxd_trans_set_attr(&transaction, amxd_tattr_change_ro, true);
     amxd_trans_select_object(&transaction, server);
 
     if(strcmp(status, "Disabled") == 0) {
+        ssh_server_update_status(server, status);
         if((strcmp(current_status, "Running") == 0) ||
            (strcmp(current_status, "Enabled") == 0)) {
-            amxd_trans_set_value(cstring_t, &transaction, "Status", status);
+            amxd_trans_set_value(cstring_t, &transaction, "State", status);
         }
         amxd_trans_set_value(bool, &transaction, "Enable", false);
     } else if(strcmp(status, "Stopped") == 0) {
         if(strcmp(current_status, "Running") == 0) {
-            amxd_trans_set_value(cstring_t, &transaction, "Status", status);
+            ssh_server_update_status(server, "Disabled");
+            amxd_trans_set_value(cstring_t, &transaction, "State", status);
         }
     } else {
-        amxd_trans_set_value(cstring_t, &transaction, "Status", status);
+        amxd_trans_set_value(cstring_t, &transaction, "State", status);
+
+        if(strcmp(status, "Running") == 0) {
+            ssh_server_update_status(server, "Enabled");
+        } else {
+            ssh_server_update_status(server, status);
+        }
     }
 
     if(strcmp(status, "Running") == 0) {

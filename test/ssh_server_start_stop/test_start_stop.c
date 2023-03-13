@@ -81,6 +81,12 @@
 #define QUERY_IPV6_GETADDR_EXPRESSION "ipv6 && global && !tentative && permanent"
 #define QUERY_IPV4_AND_IPV6_GETADDR_EXPRESSION "ipv4 || (ipv6 && global && !tentative && permanent)"
 
+static char* _assert_str;
+#define assert_str_attr_equal(o, a, e) \
+    _assert_str = amxd_object_get_value(cstring_t, o, a, NULL); \
+    _assert_string_equal((_assert_str), (e), __FILE__, __LINE__); \
+    free(_assert_str);
+
 static uint8_t ipversion = 4;
 static amxd_dm_t dm;
 static amxo_parser_t parser;
@@ -409,7 +415,6 @@ int test_ssh_server_teardown(UNUSED void** state) {
 void test_ssh_server_instances_have_dropbear_ctrl(UNUSED void** state) {
     amxd_object_t* servers = amxd_dm_findf(&dm, "SSH.Server");
     amxd_object_t* server = NULL;
-    char* status = NULL;
 
     assert_non_null(servers);
 
@@ -424,43 +429,39 @@ void test_ssh_server_instances_have_dropbear_ctrl(UNUSED void** state) {
 
     server = amxd_dm_findf(&dm, "SSH.Server.1.");
     assert_non_null(server);
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Enabled");
-    free(status);
+
+    assert_str_attr_equal(server, "State", "Enabled");
+    assert_str_attr_equal(server, "Status", "Enabled");
 
     /* embed an empty ip address transition in the test */
 
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
     intf_getfirst_cb_ext("lan", ssh_server);
     handle_events();
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Running");
-    free(status);
+    assert_str_attr_equal(server, "State", "Running");
+    assert_str_attr_equal(server, "Status", "Enabled");
 
     assert_int_equal(check_firewall_ids(ssh_server), 0);
 
     intf_getfirst_cb_ext("", ssh_server);
     handle_events();
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Stopped");
-    free(status);
+    assert_str_attr_equal(server, "State", "Stopped");
+    assert_str_attr_equal(server, "Status", "Disabled");
 
     intf_getfirst_cb_ext("lan", ssh_server);
     handle_events();
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Running");
-    free(status);
+    assert_str_attr_equal(server, "State", "Running");
+    assert_str_attr_equal(server, "Status", "Enabled");
 
     server = amxd_dm_findf(&dm, "SSH.Server.2.");
     assert_non_null(server);
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Disabled");
-    free(status);
+    assert_str_attr_equal(server, "State", "Disabled");
+    assert_str_attr_equal(server, "Status", "Disabled");
+
 }
 
 void test_ssh_server_can_be_started(UNUSED void** state) {
     amxd_object_t* server = amxd_dm_findf(&dm, "SSH.Server.2.");
-    char* status = NULL;
     amxd_trans_t transaction;
 
     assert_non_null(server);
@@ -475,17 +476,15 @@ void test_ssh_server_can_be_started(UNUSED void** state) {
 
     handle_events();
 
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Enabled");
-    free(status);
+    assert_str_attr_equal(server, "State", "Enabled");
+    assert_str_attr_equal(server, "Status", "Enabled");
 
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
     intf_getfirst_cb_ext("lan", ssh_server);
 
     handle_events();
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Running");
-    free(status);
+    assert_str_attr_equal(server, "State", "Running");
+    assert_str_attr_equal(server, "Status", "Enabled");
 
     assert_int_not_equal(amxd_object_get_value(uint32_t, server, "PID", NULL), 0);
 
@@ -494,7 +493,6 @@ void test_ssh_server_can_be_started(UNUSED void** state) {
 
 void test_ssh_server_can_be_stopped(UNUSED void** state) {
     amxd_object_t* server = amxd_dm_findf(&dm, "SSH.Server.2.");
-    char* status = NULL;
     amxd_trans_t transaction;
 
     assert_non_null(server);
@@ -509,17 +507,16 @@ void test_ssh_server_can_be_stopped(UNUSED void** state) {
 
     handle_events();
 
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Disabled");
-    free(status);
+    assert_str_attr_equal(server, "State", "Disabled");
+    assert_str_attr_equal(server, "Status", "Disabled");
+
     assert_int_equal(amxd_object_get_value(uint32_t, server, "PID", NULL), 0);
 
     amxd_trans_clean(&transaction);
 }
 
-void test_ssh_server_status_is_error_when_failed_to_start(UNUSED void** state) {
+void test_ssh_server_internal_state_is_error_when_failed_to_start(UNUSED void** state) {
     amxd_object_t* server = amxd_dm_findf(&dm, "SSH.Server.2.");
-    char* status = NULL;
     amxd_trans_t transaction;
 
     assert_non_null(server);
@@ -539,9 +536,9 @@ void test_ssh_server_status_is_error_when_failed_to_start(UNUSED void** state) {
 
     handle_events();
 
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Error");
-    free(status);
+    assert_str_attr_equal(server, "State", "Error");
+    assert_str_attr_equal(server, "Status", "Error");
+
     assert_int_equal(amxd_object_get_value(uint32_t, server, "PID", NULL), 0);
     assert_true(amxd_object_get_value(bool, server, "Enable", NULL));
 
@@ -554,7 +551,6 @@ void test_no_ssh_server_is_stopped_when_sigchld_with_unkown_pid_is_received(UNUS
     amxd_object_t* server = amxd_dm_findf(&dm, "SSH.Server.1.");
     struct signalfd_siginfo si;
     amxc_var_t sig_var;
-    char* status = NULL;
     amxp_signal_t* signal = NULL;
 
     memset(&si, 0, sizeof(struct signalfd_siginfo));
@@ -569,9 +565,9 @@ void test_no_ssh_server_is_stopped_when_sigchld_with_unkown_pid_is_received(UNUS
     assert_non_null(signal);
     amxp_signal_trigger(signal, &sig_var);
 
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Running");
-    free(status);
+    assert_str_attr_equal(server, "State", "Running");
+    assert_str_attr_equal(server, "Status", "Enabled");
+
     assert_int_not_equal(amxd_object_get_value(uint32_t, server, "PID", NULL), 0);
     assert_true(amxd_object_get_value(bool, server, "Enable", NULL));
 
@@ -580,10 +576,9 @@ void test_no_ssh_server_is_stopped_when_sigchld_with_unkown_pid_is_received(UNUS
     amxc_var_clean(&sig_var);
 }
 
-void test_ssh_server_status_is_updated_when_process_is_killed(UNUSED void** state) {
+void test_ssh_server_internal_state_is_updated_when_process_is_killed(UNUSED void** state) {
     amxd_object_t* server = amxd_dm_findf(&dm, "SSH.Server.1.");
     amxc_var_t pid;
-    char* status = NULL;
     amxp_signal_t* signal = NULL;
 
     amxc_var_init(&pid);
@@ -595,9 +590,9 @@ void test_ssh_server_status_is_updated_when_process_is_killed(UNUSED void** stat
     assert_non_null(signal);
     amxp_signal_trigger(signal, &pid);
 
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Stopped");
-    free(status);
+    assert_str_attr_equal(server, "State", "Stopped");
+    assert_str_attr_equal(server, "Status", "Disabled");
+
     assert_int_equal(amxd_object_get_value(uint32_t, server, "PID", NULL), 0);
     assert_true(amxd_object_get_value(bool, server, "Enable", NULL));
 
@@ -607,7 +602,6 @@ void test_ssh_server_status_is_updated_when_process_is_killed(UNUSED void** stat
 }
 
 void test_ssh_servers_are_stopped_when_service_is_disabled(UNUSED void** state) {
-    char* status = NULL;
     amxd_object_t* server = NULL;
     amxd_trans_t transaction;
 
@@ -649,34 +643,30 @@ void test_ssh_servers_are_stopped_when_service_is_disabled(UNUSED void** state) 
 
     server = amxd_dm_findf(&dm, "SSH.Server.1.");
     assert_non_null(server);
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Enabled");
-    free(status);
+    assert_str_attr_equal(server, "State", "Enabled");
+    assert_str_attr_equal(server, "Status", "Enabled");
+
 
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
     intf_getfirst_cb_ext("lan", ssh_server);
 
     handle_events();
 
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Running");
-    free(status);
-
+    assert_str_attr_equal(server, "State", "Running");
+    assert_str_attr_equal(server, "Status", "Enabled");
 
     server = amxd_dm_findf(&dm, "SSH.Server.2.");
     assert_non_null(server);
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Enabled");
-    free(status);
+    assert_str_attr_equal(server, "State", "Enabled");
+    assert_str_attr_equal(server, "Status", "Enabled");
 
     ssh_server = (ssh_server_instance_t*) server->priv;
     intf_getfirst_cb_ext("lan", ssh_server);
 
     handle_events();
 
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Running");
-    free(status);
+    assert_str_attr_equal(server, "State", "Running");
+    assert_str_attr_equal(server, "Status", "Enabled");
 
     amxd_trans_select_pathf(&transaction, "SSH.");
     amxd_trans_set_value(bool, &transaction, "Enable", false);
@@ -688,23 +678,22 @@ void test_ssh_servers_are_stopped_when_service_is_disabled(UNUSED void** state) 
 
     server = amxd_dm_findf(&dm, "SSH.Server.1.");
     assert_non_null(server);
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Stopped");
-    free(status);
+    assert_str_attr_equal(server, "State", "Stopped");
+    assert_str_attr_equal(server, "Status", "Disabled");
+
     assert_true(amxd_object_get_value(bool, server, "Enable", NULL));
 
     server = amxd_dm_findf(&dm, "SSH.Server.2.");
     assert_non_null(server);
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Stopped");
-    free(status);
+    assert_str_attr_equal(server, "State", "Stopped");
+    assert_str_attr_equal(server, "Status", "Disabled");
+
     assert_true(amxd_object_get_value(bool, server, "Enable", NULL));
 
     handle_events();
 }
 
 void test_ssh_servers_can_be_added_while_service_is_disabled(UNUSED void** state) {
-    char* status = NULL;
     amxd_object_t* server = NULL;
     amxd_trans_t transaction;
 
@@ -727,21 +716,18 @@ void test_ssh_servers_can_be_added_while_service_is_disabled(UNUSED void** state
 
     server = amxd_dm_findf(&dm, "SSH.Server.3.");
     assert_non_null(server);
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Disabled");
-    free(status);
+    assert_str_attr_equal(server, "State", "Disabled");
+    assert_str_attr_equal(server, "Status", "Disabled");
 
     server = amxd_dm_findf(&dm, "SSH.Server.4.");
     assert_non_null(server);
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Disabled");
-    free(status);
+    assert_str_attr_equal(server, "State", "Disabled");
+    assert_str_attr_equal(server, "Status", "Disabled");
 
     amxd_trans_clean(&transaction);
 }
 
 void test_ssh_servers_are_started_when_service_is_enabled(UNUSED void** state) {
-    char* status = NULL;
     amxd_object_t* server = NULL;
     amxd_trans_t transaction;
 
@@ -762,9 +748,9 @@ void test_ssh_servers_are_started_when_service_is_enabled(UNUSED void** state) {
 
     server = amxd_dm_findf(&dm, "SSH.Server.1.");
     assert_non_null(server);
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Enabled");
-    free(status);
+    assert_str_attr_equal(server, "State", "Enabled");
+    assert_str_attr_equal(server, "Status", "Enabled");
+
     assert_true(amxd_object_get_value(bool, server, "Enable", NULL));
 
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
@@ -772,15 +758,14 @@ void test_ssh_servers_are_started_when_service_is_enabled(UNUSED void** state) {
 
     handle_events();
 
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Running");
-    free(status);
+    assert_str_attr_equal(server, "State", "Running");
+    assert_str_attr_equal(server, "Status", "Enabled");
 
     server = amxd_dm_findf(&dm, "SSH.Server.2.");
     assert_non_null(server);
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Enabled");
-    free(status);
+    assert_str_attr_equal(server, "State", "Enabled");
+    assert_str_attr_equal(server, "Status", "Enabled");
+
     assert_true(amxd_object_get_value(bool, server, "Enable", NULL));
 
     ssh_server = (ssh_server_instance_t*) server->priv;
@@ -788,29 +773,27 @@ void test_ssh_servers_are_started_when_service_is_enabled(UNUSED void** state) {
 
     handle_events();
 
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Running");
-    free(status);
+    assert_str_attr_equal(server, "State", "Running");
+    assert_str_attr_equal(server, "Status", "Enabled");
 
     server = amxd_dm_findf(&dm, "SSH.Server.3.");
     assert_non_null(server);
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Disabled");
-    free(status);
+    assert_str_attr_equal(server, "State", "Disabled");
+    assert_str_attr_equal(server, "Status", "Disabled");
+
     assert_false(amxd_object_get_value(bool, server, "Enable", NULL));
 
     server = amxd_dm_findf(&dm, "SSH.Server.4.");
     assert_non_null(server);
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Enabled");
-    free(status);
+    assert_str_attr_equal(server, "State", "Enabled");
+    assert_str_attr_equal(server, "Status", "Enabled");
+
     assert_true(amxd_object_get_value(bool, server, "Enable", NULL));
 
     handle_events();
 }
 
 void test_ssh_server_active_duration_can_be_set_after_start(UNUSED void** state) {
-    char* status = NULL;
     amxd_object_t* server = NULL;
     amxd_trans_t transaction;
     amxp_proc_ctrl_t* dropbear_ctrl = NULL;
@@ -819,9 +802,8 @@ void test_ssh_server_active_duration_can_be_set_after_start(UNUSED void** state)
 
     server = amxd_dm_findf(&dm, "SSH.Server.1.");
     assert_non_null(server);
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Running");
-    free(status);
+    assert_str_attr_equal(server, "State", "Running");
+    assert_str_attr_equal(server, "Status", "Enabled");
     assert_true(amxd_object_get_value(bool, server, "Enable", NULL));
     assert_int_equal(amxd_object_get_value(uint32_t, server, "AutoDisableDuration", NULL), 0);
 
@@ -846,15 +828,14 @@ void test_ssh_server_active_duration_can_be_set_after_start(UNUSED void** state)
     amxp_timers_check();
     handle_events();
 
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Disabled");
-    free(status);
+    assert_str_attr_equal(server, "State", "Disabled");
+    assert_str_attr_equal(server, "Status", "Disabled");
+
     assert_false(amxd_object_get_value(bool, server, "Enable", NULL));
     assert_int_not_equal(amxp_timer_get_state(dropbear_ctrl->timer), amxp_timer_running);
 }
 
 void test_ssh_server_is_not_restarted_if_auto_restart_is_off(UNUSED void** state) {
-    char* status = NULL;
     amxd_object_t* server = NULL;
     amxd_trans_t transaction;
     amxp_proc_ctrl_t* dropbear_ctrl = NULL;
@@ -873,19 +854,17 @@ void test_ssh_server_is_not_restarted_if_auto_restart_is_off(UNUSED void** state
 
     server = amxd_dm_findf(&dm, "SSH.Server.1.");
     assert_non_null(server);
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Enabled");
-    free(status);
-
+    assert_str_attr_equal(server, "State", "Enabled");
+    assert_str_attr_equal(server, "Status", "Enabled");
 
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
     intf_getfirst_cb_ext("lan", ssh_server);
 
     handle_events();
 
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Running");
-    free(status);
+    assert_str_attr_equal(server, "State", "Running");
+    assert_str_attr_equal(server, "Status", "Enabled");
+
     dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
     assert_true(amxp_subproc_is_running(dropbear_ctrl->proc));
     pid = dropbear_ctrl->proc->pid;
@@ -898,16 +877,14 @@ void test_ssh_server_is_not_restarted_if_auto_restart_is_off(UNUSED void** state
 
     handle_events();
 
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Running");
-    free(status);
+    assert_str_attr_equal(server, "State", "Running");
+    assert_str_attr_equal(server, "Status", "Enabled");
 
     assert_true(amxp_subproc_is_running(dropbear_ctrl->proc));
     assert_int_equal(pid, dropbear_ctrl->proc->pid);
 }
 
 void test_ssh_server_is_restarted_if_settings_changed(UNUSED void** state) {
-    char* status = NULL;
     amxd_object_t* server = NULL;
     amxd_trans_t transaction;
     amxp_proc_ctrl_t* dropbear_ctrl = NULL;
@@ -930,9 +907,9 @@ void test_ssh_server_is_restarted_if_settings_changed(UNUSED void** state) {
 
     server = amxd_dm_findf(&dm, "SSH.Server.1.");
     assert_non_null(server);
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Running");
-    free(status);
+    assert_str_attr_equal(server, "State", "Running");
+    assert_str_attr_equal(server, "Status", "Enabled");
+
 
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
     dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
@@ -952,16 +929,14 @@ void test_ssh_server_is_restarted_if_settings_changed(UNUSED void** state) {
 
     handle_events();
 
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Enabled");
-    free(status);
+    assert_str_attr_equal(server, "State", "Enabled");
+    assert_str_attr_equal(server, "Status", "Enabled");
 
     intf_getfirst_cb_ext("lan", ssh_server);
     handle_events();
 
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Running");
-    free(status);
+    assert_str_attr_equal(server, "State", "Running");
+    assert_str_attr_equal(server, "Status", "Enabled");
 
     check_firewall_ids(ssh_server);
 
@@ -978,16 +953,14 @@ void test_ssh_server_is_restarted_if_settings_changed(UNUSED void** state) {
 
     handle_events();
 
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Enabled");
-    free(status);
+    assert_str_attr_equal(server, "State", "Enabled");
+    assert_str_attr_equal(server, "Status", "Enabled");
 
     intf_getfirst_cb_ext("lan", ssh_server);
     handle_events();
 
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
-    assert_string_equal(status, "Running");
-    free(status);
+    assert_str_attr_equal(server, "State", "Running");
+    assert_str_attr_equal(server, "Status", "Enabled");
 
     check_firewall_ids(ssh_server);
 }

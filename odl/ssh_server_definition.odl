@@ -44,13 +44,23 @@
             %persistent bool Enable = false;
 
             /**
-             * The status of this entry.
+             * The internal state of this ssh server.
              * Enumeration of: Disabled, Enabled, Running, Stopped, Error.
-             * @version 1.0
+             * @version 10.1
+             */
+            %read-only %protected string State = "Disabled" {
+                on action validate call check_enum
+                    [ "Disabled", "Enabled", "Running", "Stopped", "Error" ];
+            }
+
+            /**
+             * The status of this ssh server.
+             * Enumeration of: Disabled, Enabled, Error, Error_Misconfigured.
+             * @version 10.1
              */
             %read-only string Status = "Disabled" {
                 on action validate call check_enum
-                    [ "Disabled", "Enabled", "Running", "Stopped", "Error" ];
+                    [ "Disabled", "Enabled", "Error", "Error_Misconfigured" ];
             }
 
             /**

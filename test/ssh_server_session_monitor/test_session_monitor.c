@@ -381,7 +381,7 @@ void test_ssh_monitors_session(UNUSED void** state) {
     server = amxd_dm_findf(&dm, "SSH.Server.1.");
     assert_non_null(server);
     assert_true(amxd_object_get_value(bool, server, "Enable", NULL));
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
+    status = amxd_object_get_value(cstring_t, server, "State", NULL);
     // assert_string_equal(status, "Running");
     assert_string_equal(status, "Enabled");
     free(status);
@@ -389,7 +389,7 @@ void test_ssh_monitors_session(UNUSED void** state) {
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
     intf_getfirst_cb_ext("lan", ssh_server);
     handle_events();
-    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
+    status = amxd_object_get_value(cstring_t, server, "State", NULL);
     assert_string_equal(status, "Running");
     free(status);
     ctrl = ssh_server->proc_ctrl;

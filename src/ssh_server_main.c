@@ -103,7 +103,7 @@ static void ssh_server_check(UNUSED amxp_timer_t* const timer,
                              UNUSED void* data) {
     amxd_object_t* servers = amxd_dm_findf(app.dm, "%sSSH.Server", ssh_server_get_vendor_prefix());
     amxd_object_for_all(servers,
-                        "[ Status == 'Running' ].",
+                        "[ State == 'Running' ].",
                         ssh_server_check_sessions,
                         NULL);
 }

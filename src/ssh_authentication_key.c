@@ -76,7 +76,7 @@
 #define AUTHORIZED_KEY "/etc/dropbear/authorized_keys"
 static int add_server_authkeys_to_file(amxd_object_t* obj, FILE* keyfile) {
     int retval = -1;
-    SAH_TRACEZ_INFO(ME, "add_server_authkeys_to_file for server: %s", amxd_object_get_name(obj, AMXD_OBJECT_NAMED));
+    SAH_TRACEZ_INFO(ME, "add_server_authkeys_to_file");
     when_null(obj, exit);
     when_null(keyfile, exit);
     retval = 0;
@@ -106,7 +106,7 @@ static int add_server_authkeys_to_file(amxd_object_t* obj, FILE* keyfile) {
         }
         continue;
 err:
-        SAH_TRACEZ_ERROR(ME, "server instance: %s authentication instance: %s unable to write to %s: %s", amxd_object_get_name(obj, AMXD_OBJECT_NAMED), amxd_object_get_name(instance, AMXD_OBJECT_NAMED), AUTHORIZED_KEY ".tmp", strerror(errno));
+        SAH_TRACEZ_ERROR(ME, "authentication instance: %s unable to write to %s: %s", amxd_object_get_name(instance, AMXD_OBJECT_NAMED), AUTHORIZED_KEY ".tmp", strerror(errno));
         retval = -1;
         break;
     }
@@ -115,9 +115,9 @@ exit:
     return retval;
 }
 
-void ssh_handle_authorized_keys_changed(amxd_object_t* ssh_server_obj) {
-    SAH_TRACEZ_INFO(ME, "ssh_server_authorized_keys_updated");
-    when_null(ssh_server_obj, exit);
+void ssh_handle_authorized_keys_changed(amxd_object_t* ssh_obj) {
+    SAH_TRACEZ_INFO(ME, "ssh_handle_authorized_keys_changed");
+    when_null(ssh_obj, exit);
     /* WARNING: current implementation relies on dropbear: dropbear currently
        does not allow the use of different authorized key files on a running
        instance base. To overcome this current restriction and give a sense to a server
@@ -131,14 +131,9 @@ void ssh_handle_authorized_keys_changed(amxd_object_t* ssh_server_obj) {
     int ret = -1;
     FILE* keyfile = fopen(AUTHORIZED_KEY ".tmp", "w");
     when_null_trace(keyfile, exit, ERROR, "unable to open %s for writing: %s", AUTHORIZED_KEY ".tmp", strerror(errno));
-    amxd_object_for_each(instance, it, ssh_server_obj) {
-        amxd_object_t* instance = amxc_container_of(it, amxd_object_t, it);
-        SAH_TRACEZ_INFO(ME, "instance name: %s", amxd_object_get_name(instance, AMXD_OBJECT_NAMED));
-        ret = add_server_authkeys_to_file(instance, keyfile);
-        if(ret) {
-            break;
-        }
-    }
+    
+    ret = add_server_authkeys_to_file(ssh_obj, keyfile);
+
     fflush(keyfile);
     fclose(keyfile);
     if(!ret) {

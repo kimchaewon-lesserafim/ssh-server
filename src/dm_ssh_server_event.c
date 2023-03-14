@@ -596,15 +596,19 @@ void _ssh_server_authorized_keys_changed(UNUSED const char* const event_name,
     const bool* start = (const bool*) priv;
     amxd_object_t* root = amxd_dm_get_root(ssh_server_get_dm());
     amxd_object_t* obj = NULL;
+    amxd_object_t* servers = NULL;
 
-    obj = amxd_object_findf(root, "%sSSH.Server.", ssh_server_get_vendor_prefix());
+    obj = amxd_object_findf(root, "%sSSH.", ssh_server_get_vendor_prefix());
+    servers = amxd_object_findf(root, "%sSSH.Server.", ssh_server_get_vendor_prefix());
+
     when_null(obj, exit);
+    when_null(servers, exit);
     if((start == NULL) || (*start == false)) {
         amxd_object_for_all(obj, "[Status != 'Disabled'].", ssh_server_disable, NULL);
     }
     ssh_handle_authorized_keys_changed(obj);
     if((start == NULL) || (*start == false)) {
-        amxd_object_for_all(obj, "[Enable == true].", ssh_server_enable, NULL);
+        amxd_object_for_all(servers, "[Enable == true].", ssh_server_enable, NULL);
     }
 exit:
     return;

@@ -206,6 +206,34 @@
              */
             uint32 close_sessions();
         }
+        /**
+        * AuthorizedKey table
+        * Used to allow remote login with a key (eg: rsa) instead of a password  
+        * @version 10.1
+        */
+        %persistent object AuthorizedKey[] {
+            counted with AuthorizedKeyNumberOfEntries;
+
+            /**
+            * A non-volatile unique key used to reference this instance.
+            * @version 10.1
+            */
+            %unique %key string Alias;
+
+            /**
+            * The user to whom the authorized key belongs to. 
+            * @version 10.1
+            */
+            %persistent string User {
+                on action validate call check_maximum_length 256;
+            }
+
+            /**
+            * public key used for authentication (OpenSSH format) 
+            * @version 10.1
+            */
+            %persistent string Key;
+        }
     }
 }
 
@@ -232,9 +260,9 @@
         filter 'path matches "SSH\.Server\.[0-9]+\.$" && 
                 (contains("parameters.MaxAuthTries") || contains("parameters.AllowRootPasswordLogin") || contains("parameters.AllowRootLogin") || contains("parameters.AllowPasswordLogin") || contains("parameters.Port") || contains("parameters.IPv4AllowedSourcePrefix") || contains("parameters.IPv6AllowedSourcePrefix") || contains("parameters.IPv4AllowEmptySourcePrefix") || contains("parameters.IPv6AllowEmptySourcePrefix") )';
     on event "dm:instance-added" call ssh_server_authorized_keys_changed
-        filter 'path matches "SSH\.Server\.[0-9]+\.AuthorizedKey\.$"';
+        filter 'path matches "SSH\.AuthorizedKey\.$"';
     on event "dm:instance-removed" call ssh_server_authorized_keys_changed
-        filter 'path matches "SSH\.Server\.[0-9]+\.AuthorizedKey\.$"';
+        filter 'path matches "SSH\.AuthorizedKey\.$"';
     on event "dm:object-changed" call ssh_server_authorized_keys_changed
-        filter 'path matches "SSH\.Server\.[0-9]+\.AuthorizedKey\.[0-9]+\.$"'; 
+        filter 'path matches "SSH\.AuthorizedKey\.[0-9]+\.$"'; 
 }

@@ -252,24 +252,33 @@ The `Server` object is a multi-instance object. Each instance corresponds with a
 The configuration parameters are:
 - `AllowPasswordLogin` - Users can login using a password.
 - `AllowRootLogin` - If set to true, it will be possible to login as root user.
-- `AllowRootPasswordLogin` - If set to true, it will be possible to login using the root passwor. This setting has no effect when `AllowRootLogin` is set to false.
+- `AllowRootPasswordLogin` - If set to true, it will be possible to login using the root password. This setting has no effect when `AllowRootLogin` is set to false.
 - `AutoDisableDuration` - time in minutes that the `dropbear` application will be running. When the duration time expires, the `dropbear` application is stopped, including all open sessions. 
 - `Port` - the port on which the `dropbear` application listens for incoming connections
 - `SourcePrefix` - address on which the `dropbear` application listens for incoming connections. When an empty string, listens on all addresses.
 - `Enable` - When set to true a `dropbear` application is launched, when set to `false` the running application is stopped.
 
 The status parameters are:
-- `Status` - Current (or last) status of the `dropbear` application. The possible statuses are:
+- `State` - Current (or last) state of the `dropbear` application. The possible statuses are:
     - `Disabled` - when the `Enable` flag is set to `false` while the application was not running. Is also the initial (default) state.
+    - `Enabled` - when the `Enable` flag is set to `true` while the application was not running.
     - `Running` - when the `Enable` flag is set to `true` and the `dropbear` application was started successful.
-    - `Stopped` - the `dropbear` application was stopped. Either due to external reasons, or due to `timeout` (see parameter `AutoDisableDuration)
+    - `Stopped` - the `dropbear` application was stopped. Either due to external reasons, or due to `timeout` (see parameter `AutoDisableDuration`)
     - `Error` - the `dropbear` application failed to start.
+- `Status` - This corresponds in most situations to `State`. The possible statuses are:
+    - `Disabled` - `Disabled` and `Stopped` from `State`.
+    - `Enabled` - `Enabled` and `Running` from `State`.
+    - `Error` - `Error` from `State`.
+    - `Error_Misconfigured` - This is was optional and not implemented. 
 
-- `ActivationDate` - when active (`dropbeaar` application is running), this is the data and time when the `dropbear` application was launched. When inactive this parameter will be set to the `unknown time`
+- `ActivationDate` - when active (`dropbear` application is running), this is the data and time when the `dropbear` application was launched. When inactive this parameter will be set to the `unknown time`
 - `PID` - the process ID of the running `dropbear` application.
 - `ActiveSessions` - The number of active/open sessions of the `dropbear` application.
+- `KeepAlive` - Every amount of KeepAlive seconds a keep alive message is sent. A value of 0 disables this feature. Passed as argument to the `dropbear` application.
+- `IdleTimeout` - When the session is inactive, it is automatically terminated after IdleTimeout amount of seconds. A value of 0 disables this feature. Passed as argument to the `dropbear` application.
 
 Each instance object also has one method `close_sessions`. When this method is called all open ssh sessions opened with that particular `dropbear` instance are closed. 
+Individual sessions can also be closed using `Delete()` on the Session table. 
 
 When an instance is created you can fetch all these parameters using the `ubus` tool.
 

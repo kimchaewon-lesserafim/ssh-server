@@ -83,8 +83,6 @@ void PRIVATE ssh_server_start_monitor(void);
 int PRIVATE ssh_server_cleanup(amxd_object_t* templ,
                                amxd_object_t* instance,
                                void* priv);
-const char* PRIVATE ssh_server_get_vendor_prefix(void);
-
 // data model helper functions
 int PRIVATE ssh_update_status(amxd_object_t* ssh, const char* status);
 

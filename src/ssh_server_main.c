@@ -135,7 +135,7 @@ static int ssh_server_check_sessions(UNUSED amxd_object_t* templ,
 
 static void ssh_server_check(UNUSED amxp_timer_t* const timer,
                              UNUSED void* data) {
-    amxd_object_t* servers = amxd_dm_findf(app.dm, "%sSSH.Server", ssh_server_get_vendor_prefix());
+    amxd_object_t* servers = amxd_dm_findf(app.dm, "SSH.Server");
     amxd_object_for_all(servers,
                         "[ State == 'Running' ].",
                         ssh_server_check_sessions,
@@ -172,12 +172,6 @@ regex_t* ssh_server_get_session_ok_regex(void) {
 
 regex_t* ssh_server_get_session_end_regex(void) {
     return &app.session_conn_end_regex;
-}
-
-const char* ssh_server_get_vendor_prefix(void) {
-    amxc_var_t* setting = amxo_parser_get_config(ssh_server_get_parser(), "prefix_");
-    const char* prefix = amxc_var_constcast(cstring_t, setting);
-    return (prefix != NULL) ? prefix : "";
 }
 
 amxo_parser_t* ssh_server_get_parser(void) {
@@ -229,7 +223,7 @@ static void unload_modules(void) {
 static void cleanup_ssh_servers(void) {
     amxd_object_t* root = amxd_dm_get_root(app.dm);
     amxd_object_t* obj = NULL;
-    obj = amxd_object_findf(root, "%sSSH.Server.", ssh_server_get_vendor_prefix());
+    obj = amxd_object_findf(root, "SSH.Server.");
     amxd_object_for_all(obj, ".[Alias != ''].", ssh_server_cleanup, NULL);
 }
 
@@ -237,7 +231,7 @@ static int ssh_init(amxd_dm_t* dm, amxo_parser_t* parser) {
     app.dm = dm;
     app.parser = parser;
     netmodel_initialize();
-    load_modules(amxd_dm_findf(dm, "%sSSH", ssh_server_get_vendor_prefix()));
+    load_modules(amxd_dm_findf(dm, "SSH"));
     amxp_timer_new(&app.timer, ssh_server_check, NULL);
 
     // To reuse the regex for successful connection

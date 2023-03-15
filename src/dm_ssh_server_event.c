@@ -228,7 +228,7 @@ static void ssh_server_proc_disable(UNUSED const char* const event_name,
     pid = amxc_var_dyncast(uint32_t, event_data);
     dm = ssh_server_get_dm();
     SAH_TRACEZ_INFO(ME, "proc disabled: %d", pid);
-    server = amxd_dm_findf(dm, "%sSSH.Server.[ PID == %d ].", ssh_server_get_vendor_prefix(), pid);
+    server = amxd_dm_findf(dm, "SSH.Server.[ PID == %d ].", pid);
     if(server != NULL) {
         ssh_server_update_internal_state(server, (void*) status);
         ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
@@ -253,7 +253,7 @@ static void ssh_server_proc_stopped(UNUSED const char* const event_name,
     pid = amxc_var_dyncast(uint32_t, event_data);
     dm = ssh_server_get_dm();
     SAH_TRACEZ_INFO(ME, "Dropbear instance stopped: %d", pid);
-    server = amxd_dm_findf(dm, "%sSSH.Server.", ssh_server_get_vendor_prefix());
+    server = amxd_dm_findf(dm, "SSH.Server.");
     amxd_object_for_each(instance, child_it, server) {
         amxd_object_t* instance_obj = amxc_llist_it_get_data(child_it, amxd_object_t, it);
         ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) instance_obj->priv;
@@ -402,21 +402,23 @@ exit:
 void PRIVATE ssh_server_read_subproc(int fd, void* priv) {
     SAH_TRACEZ_INFO(ME, "ssh_server_read_subproc");
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) priv;
-    if(ssh_server == NULL) {
-        SAH_TRACEZ_ERROR(ME, "ssh_server is null");
-        return;
-    }
-
     char buffer[1024];
     int ret;
     bool new_session = true;
     int nmatch = 5;
     regmatch_t pmatch[nmatch];
 
+    when_null(ssh_server, exit);
+
     ssize_t bytes = read(fd, buffer, 1024);
-    if(bytes > 0) {
+
+    if(bytes == -1) {
+        SAH_TRACEZ_ERROR(ME, "Reading dropbear log failed: %d (%s)", errno, strerror(errno));
+    } else if(bytes == 0) {
+        SAH_TRACEZ_INFO(ME, "Reading dropbear log reached end of file.");
+    } else if(bytes > 0) {
         buffer[bytes] = 0;
-        SAH_TRACEZ_INFO(ME, "STDERR: %s", buffer);
+        SAH_TRACEZ_INFO(ME, "Dropbear stderr:%s", buffer);
 
         // Execute the regular expression and capture the 4 groups
         ret = regexec(ssh_server_get_session_ok_regex(), buffer, nmatch, pmatch, 0);
@@ -425,6 +427,9 @@ void PRIVATE ssh_server_read_subproc(int fd, void* priv) {
             new_session = false;
         }
         if(ret == 0) {
+            amxd_object_t* session_obj = amxd_object_get_child(ssh_server->object, "Session");
+            when_null(session_obj, exit);
+
             char* pid_str = strndup(buffer + pmatch[1].rm_so, pmatch[1].rm_eo - pmatch[1].rm_so);
             char* user = strndup(buffer + pmatch[2].rm_so, pmatch[2].rm_eo - pmatch[2].rm_so);
             char* ipaddr = strndup(buffer + pmatch[3].rm_so, pmatch[3].rm_eo - pmatch[3].rm_so);
@@ -441,9 +446,6 @@ void PRIVATE ssh_server_read_subproc(int fd, void* priv) {
             port = GET_UINT32(&cast_uint, NULL);
             amxc_var_clean(&cast_uint);
 
-            amxd_object_t* session_obj = amxd_object_get_child(ssh_server->object, "Session");
-            when_null(session_obj, exit);
-
             if(new_session) {
                 ssh_server_create_session_entry(session_obj, pid, user, ipaddr, port);
             } else {
@@ -459,7 +461,6 @@ void PRIVATE ssh_server_read_subproc(int fd, void* priv) {
             SAH_TRACEZ_ERROR(ME, "Executing the regex failed for '%s'", buffer);
         }
     }
-
 exit:
     return;
 }
@@ -537,7 +538,7 @@ void _app_start(UNUSED const char* const event_name,
                 UNUSED void* const priv) {
     SAH_TRACEZ_INFO(ME, "app_start");
     amxd_dm_t* dm = ssh_server_get_dm();
-    amxd_object_t* ssh = amxd_dm_findf(dm, "%sSSH", ssh_server_get_vendor_prefix());
+    amxd_object_t* ssh = amxd_dm_findf(dm, "SSH");
     bool is_enabled = amxd_object_get_value(bool, ssh, "Enable", NULL);
     bool start = true;
     amxc_var_t args;
@@ -735,8 +736,8 @@ void _ssh_server_authorized_keys_changed(UNUSED const char* const event_name,
     amxd_object_t* obj = NULL;
     amxd_object_t* servers = NULL;
 
-    obj = amxd_object_findf(root, "%sSSH.", ssh_server_get_vendor_prefix());
-    servers = amxd_object_findf(root, "%sSSH.Server.", ssh_server_get_vendor_prefix());
+    obj = amxd_object_findf(root, "SSH.");
+    servers = amxd_object_findf(root, "SSH.Server.");
 
     when_null(obj, exit);
     when_null(servers, exit);

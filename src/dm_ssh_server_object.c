@@ -72,6 +72,8 @@ static int ssh_server_update_status(amxd_object_t* server, const char* status) {
     int retval = 0;
     char* current_status = NULL;
     current_status = amxd_object_get_value(cstring_t, server, "Status", NULL);
+    when_null(current_status, exit);
+
     if(strcmp(current_status, status) == 0) {
         goto exit;
     }
@@ -95,6 +97,8 @@ int ssh_server_update_internal_state(amxd_object_t* server, const char* status) 
     amxc_ts_t now;
     char* current_status = NULL;
     current_status = amxd_object_get_value(cstring_t, server, "State", NULL);
+    when_null(current_status, exit);
+
     SAH_TRACEZ_INFO(ME, "ssh_server_update_internal_state: %s", status);
     amxd_trans_init(&transaction);
     amxd_trans_set_attr(&transaction, amxd_tattr_change_ro, true);
@@ -139,6 +143,7 @@ int ssh_server_update_internal_state(amxd_object_t* server, const char* status) 
     }
     retval = amxd_trans_apply(&transaction, ssh_server_get_dm());
     amxd_trans_clean(&transaction);
+exit:
     free(current_status);
     return retval;
 }

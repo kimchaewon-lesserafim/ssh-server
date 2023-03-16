@@ -9,6 +9,11 @@
                 parameter AllowRootLogin = true;
                 parameter AllowRootPasswordLogin = true;
                 parameter IPVersion = 0;
+                parameter AllowAllIPv4 = 1;
+                parameter AllowAllIPv6 = 1;
+                parameter KeepAlive = 0;
+                parameter IdleTimeout = 0;
+                parameter MaxAuthTries = 10;
             }
             instance add("wan") {
                 parameter Interface = "Device.IP.Interface.2.";

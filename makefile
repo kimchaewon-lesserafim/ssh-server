@@ -31,14 +31,14 @@ install: all
 ifeq ($(CONFIG_GATEWAY),y)
 	$(INSTALL) -D -p -m 0644 odl/ssh_server_defaults-gw.odl $(DEST)/etc/amx/ssh_server/ssh_server_defaults-gw.odl
 endif
-ifeq ($(CONFIG_ACCESPOINT),y)
+ifeq ($(CONFIG_ACCESSPOINT),y)
 	$(INSTALL) -D -p -m 0644 odl/ssh_server_defaults-ap.odl $(DEST)/etc/amx/ssh_server/ssh_server_defaults-ap.odl
 endif
 ifeq ($(CONFIG_GATEWAY),y)
 	$(INSTALL) -d -m 0755 $(DEST)/etc/amx/ssh_server
 	ln -sfr $(DEST)/etc/amx/ssh_server/ssh_server_defaults-gw.odl $(DEST)/etc/amx/ssh_server/ssh_server_defaults.odl
 endif
-ifeq ($(CONFIG_ACCESPOINT),y)
+ifeq ($(CONFIG_ACCESSPOINT),y)
 ifneq ($(CONFIG_GATEWAY),y)
 	$(INSTALL) -d -m 0755 $(DEST)/etc/amx/ssh_server
 	ln -sfr $(DEST)/etc/amx/ssh_server/ssh_server_defaults-ap.odl $(DEST)/etc/amx/ssh_server/ssh_server_defaults.odl
@@ -55,14 +55,14 @@ package: all
 ifeq ($(CONFIG_GATEWAY),y)
 	$(INSTALL) -D -p -m 0644 odl/ssh_server_defaults-gw.odl $(PKGDIR)/etc/amx/ssh_server/ssh_server_defaults-gw.odl
 endif
-ifeq ($(CONFIG_ACCESPOINT),y)
+ifeq ($(CONFIG_ACCESSPOINT),y)
 	$(INSTALL) -D -p -m 0644 odl/ssh_server_defaults-ap.odl $(PKGDIR)/etc/amx/ssh_server/ssh_server_defaults-ap.odl
 endif
 ifeq ($(CONFIG_GATEWAY),y)
 	$(INSTALL) -d -m 0755 $(PKGDIR)/etc/amx/ssh_server
 	ln -sfr $(PKGDIR)/etc/amx/ssh_server/ssh_server_defaults-gw.odl $(PKGDIR)/etc/amx/ssh_server/ssh_server_defaults.odl
 endif
-ifeq ($(CONFIG_ACCESPOINT),y)
+ifeq ($(CONFIG_ACCESSPOINT),y)
 ifneq ($(CONFIG_GATEWAY),y)
 	$(INSTALL) -d -m 0755 $(PKGDIR)/etc/amx/ssh_server
 	ln -sfr $(PKGDIR)/etc/amx/ssh_server/ssh_server_defaults-ap.odl $(PKGDIR)/etc/amx/ssh_server/ssh_server_defaults.odl
@@ -85,7 +85,7 @@ doc:
 ifeq ($(CONFIG_GATEWAY),y)
 	$(eval ODLFILES += odl/ssh_server_defaults-gw.odl)
 endif
-ifeq ($(CONFIG_ACCESPOINT),y)
+ifeq ($(CONFIG_ACCESSPOINT),y)
 	$(eval ODLFILES += odl/ssh_server_defaults-ap.odl)
 endif
 

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.4.2 - 2023-03-17(18:37:03 +0000)
+
+### Other
+
+- [baf] Correct typo in config option
+
 ## Release v0.4.1 - 2023-03-16(13:41:18 +0000)
 
 ### Other

@@ -66,6 +66,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <signal.h>
+#include <errno.h>
+
+#include <debug/sahtrace.h>
+#include <debug/sahtrace_macros.h>
 
 #include "dm_ssh_server.h"
 
@@ -86,5 +90,25 @@ amxd_status_t _close_sessions(amxd_object_t* object,
     }
 exit:
     return amxd_status_ok;
+}
+
+amxd_status_t _Delete(amxd_object_t* session_object,
+                              UNUSED amxd_function_t* func,
+                              UNUSED amxc_var_t* args,
+                              UNUSED amxc_var_t* ret) {
+    amxd_status_t retval = amxd_status_unknown_error;
+    when_null(session_object, exit);
+    if(session_object) {
+        uint32_t pid = amxd_object_get_value(uint32_t, session_object, "PID", NULL);
+        // Killing the process leads to the callback of the dropbear output
+        // ssh_server_remove_session_entry
+        if(kill(pid, SIGTERM) == -1) {
+            SAH_TRACEZ_ERROR(ME, "Could not kill process %d with errno %d", pid, errno);
+        } else {
+            retval = amxd_status_ok;
+        }
+    }
+exit:
+    return retval;
 }
 

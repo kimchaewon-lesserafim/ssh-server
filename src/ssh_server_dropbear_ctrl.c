@@ -80,6 +80,8 @@ int dropbear_ctrl_build_cmd(amxc_array_t* cmd, amxc_var_t* settings) {
 
     amxc_array_append_data(cmd, strdup("dropbear"));
     amxc_array_append_data(cmd, strdup("-F"));
+    // output to stderr
+    amxc_array_append_data(cmd, strdup("-E"));
 
     if(!GET_BOOL(settings, CFG_ALLOW_PWD_LOGIN)) {
         amxc_array_append_data(cmd, strdup("-s"));

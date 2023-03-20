@@ -63,6 +63,10 @@
 #include <stdarg.h>
 #include <cmocka.h>
 #include <string.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+
 
 #include <amxc/amxc.h>
 #include <amxp/amxp.h>
@@ -306,6 +310,7 @@ int __wrap_amxp_proc_ctrl_start(amxp_proc_ctrl_t* proc, uint32_t minutes, amxc_v
 
     proc->proc->pid = 1001;
     proc->proc->is_running = true;
+    amxc_var_set_type(&proc->child_proc_pids, AMXC_VAR_ID_LIST);
     retval = mock();
 
 leave:
@@ -320,19 +325,54 @@ int __wrap_amxp_proc_ctrl_stop(amxp_proc_ctrl_t* proc) {
     return rv;
 }
 
-int __wrap_amxp_proc_ctrl_get_child_pids(amxp_proc_ctrl_t* proc) {
-    int retval = -1;
+static const char* dropbear_log = "dropbear.log";
+static void dropbear_write_log(const char* str) {
+    int fd = open(dropbear_log, O_RDWR | O_CREAT | O_TRUNC, 0644);
+    assert_int_not_equal(write(fd, str, strlen(str)), -1);
+    close(fd);
+}
 
-    when_false(amxp_subproc_is_running(proc->proc), leave);
-    amxc_var_set_type(&proc->child_proc_pids, AMXC_VAR_ID_LIST);
-    amxc_var_add(uint32_t, &proc->child_proc_pids, 12010);
-    amxc_var_add(uint32_t, &proc->child_proc_pids, 12012);
-    amxc_var_add(uint32_t, &proc->child_proc_pids, 12014);
-    retval = 3;
+static void trigger_session_handler(ssh_server_instance_t* ssh_server) {
+    int fd = open(dropbear_log, O_RDONLY);
+    ssh_server_read_subproc(fd, ssh_server);
+    close(fd);
+    remove(dropbear_log);
+}
 
-leave:
+static void session_start(ssh_server_instance_t* ssh_server, const char* user, const char* ip, uint32_t port, uint32_t pid) {
 
-    return retval;
+    amxc_string_t start_output;
+    amxc_string_init(&start_output, 0);
+    amxc_string_setf(&start_output, "[%d] Mar 08 13:47:24 Password auth succeeded for '%s' from %s:%d\n", pid, user, ip, port);
+    char* dump = amxc_string_take_buffer(&start_output);
+    dropbear_write_log(dump);
+    free(dump);
+    amxc_string_clean(&start_output);
+
+    amxc_var_add(uint32_t, &ssh_server->proc_ctrl->child_proc_pids, pid);
+
+    trigger_session_handler(ssh_server);
+}
+
+static void session_stop(ssh_server_instance_t* ssh_server, const char* user, const char* ip, uint32_t port, uint32_t pid) {
+
+    amxc_string_t stop_output;
+    amxc_string_init(&stop_output, 0);
+    amxc_string_setf(&stop_output, "[%d] Mar 09 14:26:59 Exit (%s) from <%s:%d>: Disconnect received\n", pid, user, ip, port);
+    char* dump = amxc_string_take_buffer(&stop_output);
+    dropbear_write_log(dump);
+    free(dump);
+    amxc_string_clean(&stop_output);
+
+    amxc_var_for_each(var, (&ssh_server->proc_ctrl->child_proc_pids)) {
+        uint32_t curr_pid = amxc_var_dyncast(uint32_t, var);
+        if(pid == curr_pid) {
+            amxc_var_delete(&var);
+            break;
+        }
+    }
+
+    trigger_session_handler(ssh_server);
 }
 
 int test_ssh_server_setup(UNUSED void** state) {
@@ -374,7 +414,6 @@ int test_ssh_server_teardown(UNUSED void** state) {
 void test_ssh_monitors_session(UNUSED void** state) {
     amxd_object_t* server = NULL;
     char* status = NULL;
-    amxp_proc_ctrl_t* ctrl = NULL;
 
     will_return_always(__wrap_amxp_proc_ctrl_start, 0);
     amxp_sigmngr_trigger_signal(&dm.sigmngr, "app:start", NULL);
@@ -382,7 +421,7 @@ void test_ssh_monitors_session(UNUSED void** state) {
     assert_non_null(server);
     assert_true(amxd_object_get_value(bool, server, "Enable", NULL));
     status = amxd_object_get_value(cstring_t, server, "State", NULL);
-    // assert_string_equal(status, "Running");
+
     assert_string_equal(status, "Enabled");
     free(status);
 
@@ -392,19 +431,83 @@ void test_ssh_monitors_session(UNUSED void** state) {
     status = amxd_object_get_value(cstring_t, server, "State", NULL);
     assert_string_equal(status, "Running");
     free(status);
-    ctrl = ssh_server->proc_ctrl;
+
     print_message("wait sig alrm");
     read_sigalrm();
     amxp_timers_calculate();
     amxp_timers_check();
 
-    assert_int_equal(amxc_var_type_of(&ctrl->child_proc_pids), AMXC_VAR_ID_LIST);
-    amxc_var_for_each(var, (&ctrl->child_proc_pids)) {
-        uint32_t pid = amxc_var_dyncast(uint32_t, var);
+    session_start(ssh_server, "user", "192.168.1.100", 6666, 1111);
+    session_start(ssh_server, "dre", "fd35:2e30:4632:0:e6c6:7348:3946:257f", 6667, 1112);
+    handle_events();
+
+    amxd_object_t* sessions_obj = amxd_object_get_child(server, "Session");
+    int nbsessions = 0;
+    amxd_object_t* session1;
+    amxd_object_t* session2;
+
+    amxd_object_for_each(instance, child_it, sessions_obj) {
+        amxd_object_t* instance_obj = amxc_llist_it_get_data(child_it, amxd_object_t, it);
+        const uint32_t pid = amxd_object_get_value(uint32_t, instance_obj, "PID", NULL);
         printf("PID = %d\n", pid);
+
+        if(nbsessions == 0) {
+            session1 = instance_obj;
+        } else if(nbsessions == 1) {
+            session2 = instance_obj;
+        }
+
+        nbsessions++;
     }
 
-    assert_int_equal(amxd_object_get_value(uint32_t, server, "ActiveSessions", NULL), 3);
+    assert_int_equal(nbsessions, 2);
+
+    // Session 1
+    assert_non_null(session1);
+    uint32_t dat = amxd_object_get_value(uint32_t, session1, "PID", NULL);
+    assert_int_equal(dat, 1111);
+
+    dat = amxd_object_get_value(uint32_t, session1, "Port", NULL);
+    assert_int_equal(dat, 6666);
+
+    char* str = amxd_object_get_value(cstring_t, session1, "User", NULL);
+    assert_string_equal(str, "user");
+    free(str);
+    str = amxd_object_get_value(cstring_t, session1, "IPAddress", NULL);
+    assert_string_equal(str, "192.168.1.100");
+    free(str);
+
+    // Session 2
+    assert_non_null(session2);
+    dat = amxd_object_get_value(uint32_t, session2, "PID", NULL);
+    assert_int_equal(dat, 1112);
+
+    dat = amxd_object_get_value(uint32_t, session2, "Port", NULL);
+    assert_int_equal(dat, 6667);
+
+    str = amxd_object_get_value(cstring_t, session2, "User", NULL);
+    assert_string_equal(str, "dre");
+    free(str);
+    str = amxd_object_get_value(cstring_t, session2, "IPAddress", NULL);
+    assert_string_equal(str, "fd35:2e30:4632:0:e6c6:7348:3946:257f");
+    free(str);
+
+
+    assert_int_equal(amxd_object_get_value(uint32_t, server, "SessionNumberOfEntries", NULL), 2);
+    session1 = NULL;
+    session_stop(ssh_server, "user", "192.168.1.100", 6666, 1111);
+    handle_events();
+    nbsessions = 0;
+    amxd_object_for_each(instance, child_it, sessions_obj) {
+        amxd_object_t* instance_obj = amxc_llist_it_get_data(child_it, amxd_object_t, it);
+        const uint32_t pid = amxd_object_get_value(uint32_t, instance_obj, "PID", NULL);
+        printf("PID = %d\n", pid);
+
+        nbsessions++;
+    }
+
+    assert_int_equal(nbsessions, 1);
+    assert_int_equal(amxd_object_get_value(uint32_t, server, "SessionNumberOfEntries", NULL), 1);
 
     read_sigalrm();
     amxp_timers_calculate();

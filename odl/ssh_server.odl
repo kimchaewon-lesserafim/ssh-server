@@ -96,7 +96,8 @@
     // Application settings
     dropbear-child-monitor = {
         enable = true,
-        interval = 5000
+        // Redundancy to remove non-existing sessions from Session[] - 5min
+        interval = 300000
     };
 
     ssh-server = {
@@ -105,6 +106,7 @@
 }
 
 import "${name}.so" as "${name}";
+import "mod-dmext.so" as "dmext";
 
 requires "Firewall.";
 

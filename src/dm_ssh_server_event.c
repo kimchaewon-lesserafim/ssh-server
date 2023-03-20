@@ -68,6 +68,7 @@
 #include <signal.h>
 #include <errno.h>
 #include <sys/stat.h>
+#include <regex.h>
 
 #include <netmodel/client.h>
 #include <netmodel/common_api.h>
@@ -335,17 +336,152 @@ exit:
     return;
 }
 
+static void ssh_server_create_session_entry(amxd_object_t* sessions_obj,
+                                            uint32_t pid,
+                                            const char* user,
+                                            const char* ipaddr,
+                                            uint32_t port) {
+    when_null(sessions_obj, exit);
+    when_null(user, exit);
+    when_null(ipaddr, exit);
+    
+    // Insert into dm
+    amxc_var_t current_session;
+    amxd_object_t* new_inst = NULL;
+
+    amxc_var_init(&current_session);
+    amxc_var_set_type(&current_session, AMXC_VAR_ID_HTABLE);
+
+    amxc_var_add_key(cstring_t, &current_session, "User", user);
+    amxc_var_add_key(cstring_t, &current_session, "IPAddress", ipaddr);
+    amxc_var_add_key(uint32_t, &current_session, "Port", port);
+    amxc_var_add_key(uint32_t, &current_session, "PID", pid);
+
+    int ret = amxd_object_add_instance(&new_inst, sessions_obj, NULL, 0, &current_session);
+    if(ret != amxd_status_ok) {
+        SAH_TRACEZ_ERROR(ME, "Creation of Session instance failed: %d", ret);
+    }
+    amxd_object_emit_add_inst(new_inst);
+    amxc_var_clean(&current_session);
+
+exit:
+    return;
+}
+
+static void ssh_server_remove_session_entry(amxd_object_t* sessions_obj,
+                                            uint32_t pid,
+                                            const char* user,
+                                            const char* ipaddr,
+                                            uint32_t port) {
+    when_null(sessions_obj, exit);
+    when_null(user, exit);
+    when_null(ipaddr, exit);
+    
+    amxd_object_for_each(instance, child_it, sessions_obj) {
+        amxd_object_t* instance_obj = amxc_llist_it_get_data(child_it, amxd_object_t, it);
+        // TODO Is PID unique? probably yes unless it is still present and stopped in the meantime
+        char* curr_user = amxd_object_get_value(cstring_t, instance_obj, "User", NULL);
+        char* curr_ipaddr = amxd_object_get_value(cstring_t, instance_obj, "IPAddress", NULL);
+        uint32_t curr_port = amxd_object_get_value(uint32_t, instance_obj, "Port", NULL);
+        uint32_t curr_pid = amxd_object_get_value(uint32_t, instance_obj, "PID", NULL);
+
+        if((strcmp(curr_user, user) == 0) && (strcmp(curr_ipaddr, ipaddr) == 0) && (curr_port == port) && (curr_pid == pid)) {
+            amxd_object_emit_del_inst(instance_obj);
+            amxd_object_delete(&instance_obj);
+            free(curr_user);
+            free(curr_ipaddr);
+            return;
+        }
+        free(curr_user);
+        free(curr_ipaddr);
+    }
+exit:
+    SAH_TRACEZ_ERROR(ME, "Could not find Session to remove: User='%s',IPAddress='%s',Port=%d", user, ipaddr, port);
+}
+
+void PRIVATE ssh_server_read_subproc(int fd, void* priv) {
+    SAH_TRACEZ_INFO(ME, "ssh_server_read_subproc");
+    ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) priv;
+    if(ssh_server == NULL) {
+        SAH_TRACEZ_ERROR(ME, "ssh_server is null");
+        return;    
+    }
+
+    char buffer[1024];
+    int ret;
+    bool new_session = true;
+    int nmatch = 5;
+    regmatch_t pmatch[nmatch];
+
+    ssize_t bytes = read(fd, buffer, 1024);
+    if (bytes > 0) {
+        buffer[bytes] = 0;
+        SAH_TRACEZ_INFO(ME, "STDERR: %s", buffer);
+
+        // Execute the regular expression and capture the 4 groups
+        ret = regexec(ssh_server_get_session_ok_regex(), buffer, nmatch, pmatch, 0);
+        if(ret != 0) {
+            ret = regexec(ssh_server_get_session_end_regex(), buffer, nmatch, pmatch, 0);
+            new_session = false;
+        }
+        if(ret == 0) {
+            char *pid_str = strndup(buffer + pmatch[1].rm_so, pmatch[1].rm_eo - pmatch[1].rm_so);
+            char *user = strndup(buffer + pmatch[2].rm_so, pmatch[2].rm_eo - pmatch[2].rm_so);
+            char *ipaddr = strndup(buffer + pmatch[3].rm_so, pmatch[3].rm_eo - pmatch[3].rm_so);
+            char *port_str = strndup(buffer + pmatch[4].rm_so, pmatch[4].rm_eo - pmatch[4].rm_so);
+            uint32_t port;
+            uint32_t pid;
+            
+            SAH_TRACEZ_INFO(ME, "Parsed PID='%s', User='%s', IPAddress='%s', and Port='%s'", pid_str, user, ipaddr, port_str);
+            amxc_var_t cast_uint;
+            amxc_var_init(&cast_uint);
+            amxc_var_set(cstring_t, &cast_uint, pid_str);
+            pid = GET_UINT32(&cast_uint, NULL);
+            amxc_var_set(cstring_t, &cast_uint, port_str);
+            port = GET_UINT32(&cast_uint, NULL);
+            amxc_var_clean(&cast_uint);
+
+            amxd_object_t* session_obj = amxd_object_get_child(ssh_server->object, "Session");
+            when_null(session_obj, exit);
+
+            if(new_session) {
+                ssh_server_create_session_entry(session_obj, pid, user, ipaddr, port);
+            } else {
+                ssh_server_remove_session_entry(session_obj, pid, user, ipaddr, port);
+            }
+
+            free(pid_str);
+            free(user);
+            free(ipaddr);
+            free(port_str);
+
+        } else if(ret != REG_NOMATCH) {
+            SAH_TRACEZ_ERROR(ME, "Executing the regex failed for '%s'", buffer);    
+        }
+    }
+
+exit:
+    return;
+}
+
 static int ssh_server_create(ssh_server_instance_t** ssh_server,
                              amxd_object_t* instance) {
     SAH_TRACEZ_INFO(ME, "ssh_server_create");
     int retval = -1;
+    int fd = -1;
     *ssh_server = calloc(1, sizeof(ssh_server_instance_t));
     when_null(*ssh_server, exit);
     amxc_string_init(&(*ssh_server)->intf_str, 0);
     (*ssh_server)->object = instance;
     instance->priv = *ssh_server;
+
     retval = amxp_proc_ctrl_new(&(*ssh_server)->proc_ctrl, dropbear_ctrl_build_cmd);
     when_failed_trace(retval, exit, ERROR, "Can not create server control");
+    // Monitor output of dropbear process
+    fd = amxp_subproc_open_fd((*ssh_server)->proc_ctrl->proc, STDERR_FILENO);
+    if (fd != -1) {
+        amxo_connection_add(ssh_server_get_parser(), fd, ssh_server_read_subproc, NULL, AMXO_CUSTOM, *ssh_server);
+    }
 exit:
     return retval;
 }

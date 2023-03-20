@@ -70,6 +70,7 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <errno.h>
+#include <regex.h>
 
 #include <debug/sahtrace.h>
 
@@ -82,6 +83,8 @@ typedef struct _ssh_server {
     amxo_parser_t* parser;
     amxp_timer_t* timer;
     amxm_shared_object_t* so;
+    regex_t session_conn_ok_regex;
+    regex_t session_conn_end_regex;
 } ssh_server_t;
 
 static ssh_server_t app;
@@ -91,10 +94,41 @@ static int ssh_server_check_sessions(UNUSED amxd_object_t* templ,
                                      UNUSED void* priv) {
     ssh_server_instance_t* ssh_server = instance->priv;
     amxp_proc_ctrl_t* dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
-    size_t current_sessions = 0;
+    
 
-    current_sessions = amxp_proc_ctrl_get_child_pids(dropbear_ctrl);
-    ssh_server_update_sessions(instance, current_sessions);
+    if(amxc_var_type_of(&dropbear_ctrl->child_proc_pids) != AMXC_VAR_ID_LIST){
+        return -1;
+    }
+
+    amxd_object_t* sessions_obj = amxd_object_get_child(ssh_server->object, "Session");
+    size_t num_elemenents = 0;
+
+    amxd_object_for_each(instance, child_it, sessions_obj) {
+        amxd_object_t* instance_obj = amxc_llist_it_get_data(child_it, amxd_object_t, it);
+        uint32_t curr_pid = amxd_object_get_value(uint32_t, instance_obj, "PID", NULL);
+        bool gotya = false;
+
+        amxc_var_for_each(child_pid, &dropbear_ctrl->child_proc_pids) {
+            uint32_t session_pid = amxc_var_dyncast(uint32_t, child_pid);
+        
+            if(curr_pid == session_pid) {
+                gotya = true;
+                break;
+            }
+        }
+
+        if(!gotya) {
+            SAH_TRACEZ_INFO(ME, "Removing non-existing Session with PID %d", curr_pid);
+            amxd_object_delete(&instance_obj);
+        }
+        num_elemenents++;
+    }
+    
+    // if not the same amount of members -> probably missed one session to create
+    const amxc_llist_t* pids = amxc_var_constcast(amxc_llist_t, &dropbear_ctrl->child_proc_pids);
+    if((NULL != pids) && (amxc_llist_size(pids) != num_elemenents)) {
+        SAH_TRACEZ_ERROR(ME, "Number of sessions '%zu' do not correspond to the number of processes '%zu'", num_elemenents, amxc_llist_size(pids));
+    }
 
     return 0;
 }
@@ -130,6 +164,14 @@ amxd_dm_t* ssh_server_get_dm(void) {
 
 amxc_var_t* ssh_server_get_config(void) {
     return &app.parser->config;
+}
+
+regex_t* ssh_server_get_session_ok_regex(void) {
+    return &app.session_conn_ok_regex;
+}
+
+regex_t* ssh_server_get_session_end_regex(void) {
+    return &app.session_conn_end_regex;
 }
 
 const char* ssh_server_get_vendor_prefix(void) {
@@ -191,28 +233,54 @@ static void cleanup_ssh_servers(void) {
     amxd_object_for_all(obj, ".[Alias != ''].", ssh_server_cleanup, NULL);
 }
 
-int _ssh_server_main(int reason,
-                     amxd_dm_t* dm,
-                     amxo_parser_t* parser) {
+static int ssh_init(amxd_dm_t* dm, amxo_parser_t* parser) {
+    app.dm = dm;
+    app.parser = parser;
+    netmodel_initialize();
+    load_modules(amxd_dm_findf(dm, "%sSSH", ssh_server_get_vendor_prefix()));
+    amxp_timer_new(&app.timer, ssh_server_check, NULL);
 
-    switch(reason) {
-    case 0:     // START
-        app.dm = dm;
-        app.parser = parser;
-        netmodel_initialize();
-        load_modules(amxd_dm_findf(dm, "%sSSH", ssh_server_get_vendor_prefix()));
-        amxp_timer_new(&app.timer, ssh_server_check, NULL);
-        break;
-    case 1:     // STOP
-        app.dm = NULL;
-        amxp_timer_delete(&app.timer);
-        cleanup_ssh_servers();
-        netmodel_cleanup();
-        unload_modules();
-        app.dm = NULL;
-        app.parser = NULL;
-        break;
+    // To reuse the regex for successful connection
+    const char *regex_conn_ok_str = "^\\[([0-9]+)\\].*auth succeeded.*'(.*)'.*from ([a-fA-F0-9:\\.]+):([0-9]+)\n{0,1}$";
+    int retval = regcomp(&app.session_conn_ok_regex, regex_conn_ok_str, REG_EXTENDED);
+    if (retval != 0) {
+        SAH_TRACEZ_ERROR(ME, "Error compiling regex for session opened: %d", retval);
+    }
+    const char *regex_conn_end_str = "^\\[([0-9]+)\\].*Exit \\((.*)\\) from <([a-fA-F0-9:\\.]+):([0-9]+)>.*\n{0,1}$";
+    retval = regcomp(&app.session_conn_end_regex, regex_conn_end_str, REG_EXTENDED);
+    if (retval != 0) {
+        SAH_TRACEZ_ERROR(ME, "Error compiling regex for session closed: %d", retval);
     }
 
     return 0;
+}
+
+static int ssh_clean(UNUSED amxd_dm_t* dm, UNUSED amxo_parser_t* parser) {
+    amxp_timer_delete(&app.timer);
+    cleanup_ssh_servers();
+    netmodel_cleanup();
+    unload_modules();
+    app.dm = NULL;
+    app.parser = NULL;
+    regfree(&app.session_conn_ok_regex);
+    regfree(&app.session_conn_end_regex);
+
+    return 0;
+}
+
+
+int _ssh_server_main(int reason,
+                     amxd_dm_t* dm,
+                     amxo_parser_t* parser) {
+    int retval = 0;
+    switch(reason) {
+    case 0:     // START
+        retval = ssh_init(dm, parser);
+        break;
+    case 1:     // STOP
+        retval = ssh_clean(dm, parser);
+        break;
+    }
+
+    return retval;
 }

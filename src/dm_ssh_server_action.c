@@ -60,7 +60,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-
+#include <regex.h>
 #include "dm_ssh_server.h"
 
 int ssh_server_cleanup(UNUSED amxd_object_t* templ,

@@ -76,6 +76,8 @@ extern "C"
 // common helper functions
 amxd_dm_t * PRIVATE ssh_server_get_dm(void);
 amxc_var_t* PRIVATE ssh_server_get_config(void);
+regex_t* PRIVATE ssh_server_get_session_ok_regex(void);
+regex_t* PRIVATE ssh_server_get_session_end_regex(void);
 amxo_parser_t* PRIVATE ssh_server_get_parser(void);
 void PRIVATE ssh_server_start_monitor(void);
 int PRIVATE ssh_server_cleanup(amxd_object_t* templ,
@@ -89,6 +91,7 @@ int PRIVATE ssh_update_status(amxd_object_t* ssh, const char* status);
 void PRIVATE ssh_server_fetch_settings(amxd_object_t* instance, amxc_var_t* settings);
 int PRIVATE ssh_server_update_internal_state(amxd_object_t* server, const char* status);
 int PRIVATE ssh_server_update_sessions(amxd_object_t* server, uint32_t sessions);
+void PRIVATE ssh_server_read_subproc(int fd, void* priv);
 
 int ssh_server_proc_initialize(amxd_object_t* templ,
                                amxd_object_t* instance,
@@ -171,6 +174,11 @@ amxd_status_t _cleanup_server(amxd_object_t* object,
 
 // data model methods
 amxd_status_t _close_sessions(amxd_object_t* object,
+                              amxd_function_t* func,
+                              amxc_var_t* args,
+                              amxc_var_t* ret);
+// for instance of Session
+amxd_status_t _Delete(amxd_object_t* object,
                               amxd_function_t* func,
                               amxc_var_t* args,
                               amxc_var_t* ret);

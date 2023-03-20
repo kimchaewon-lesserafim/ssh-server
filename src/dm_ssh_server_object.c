@@ -136,24 +136,9 @@ int ssh_server_update_internal_state(amxd_object_t* server, const char* status) 
         amxc_ts_parse(&now, UNKNOWN_TIME, strlen(UNKNOWN_TIME));
         amxd_trans_set_value(amxc_ts_t, &transaction, "ActivationDate", &now);
         amxd_trans_set_value(uint32_t, &transaction, "PID", 0);
-        amxd_trans_set_value(uint32_t, &transaction, "ActiveSessions", 0);
     }
     retval = amxd_trans_apply(&transaction, ssh_server_get_dm());
     amxd_trans_clean(&transaction);
     free(current_status);
-    return retval;
-}
-
-int ssh_server_update_sessions(amxd_object_t* server, uint32_t sessions) {
-    amxd_trans_t transaction;
-    int retval = 0;
-
-    amxd_trans_init(&transaction);
-    amxd_trans_set_attr(&transaction, amxd_tattr_change_ro, true);
-    amxd_trans_select_object(&transaction, server);
-    amxd_trans_set_value(uint32_t, &transaction, "ActiveSessions", sessions);
-    retval = amxd_trans_apply(&transaction, ssh_server_get_dm());
-
-    amxd_trans_clean(&transaction);
     return retval;
 }

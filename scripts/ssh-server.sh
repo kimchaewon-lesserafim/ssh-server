@@ -6,7 +6,7 @@ case $1 in
             mkdir -p /etc/config/ssh_server/odl
         fi
         $(. /etc/init.d/dropbear && hk_generate_as_needed)
-	ssh_server -D /etc/amx/ssh_server/ssh_server.odl
+        ssh_server -D /etc/amx/ssh_server/ssh_server.odl
         ;;
     stop)
         if [ -f /var/run/ssh_server.pid ]; then

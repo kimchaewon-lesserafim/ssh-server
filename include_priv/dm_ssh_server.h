@@ -179,9 +179,9 @@ amxd_status_t _close_sessions(amxd_object_t* object,
                               amxc_var_t* ret);
 // for instance of Session
 amxd_status_t _Delete(amxd_object_t* object,
-                              amxd_function_t* func,
-                              amxc_var_t* args,
-                              amxc_var_t* ret);
+                      amxd_function_t* func,
+                      amxc_var_t* args,
+                      amxc_var_t* ret);
 
 #ifdef __cplusplus
 }

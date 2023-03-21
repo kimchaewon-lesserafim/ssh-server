@@ -344,7 +344,7 @@ static void ssh_server_create_session_entry(amxd_object_t* sessions_obj,
     when_null(sessions_obj, exit);
     when_null(user, exit);
     when_null(ipaddr, exit);
-    
+
     // Insert into dm
     amxc_var_t current_session;
     amxd_object_t* new_inst = NULL;
@@ -376,7 +376,7 @@ static void ssh_server_remove_session_entry(amxd_object_t* sessions_obj,
     when_null(sessions_obj, exit);
     when_null(user, exit);
     when_null(ipaddr, exit);
-    
+
     amxd_object_for_each(instance, child_it, sessions_obj) {
         amxd_object_t* instance_obj = amxc_llist_it_get_data(child_it, amxd_object_t, it);
         // TODO Is PID unique? probably yes unless it is still present and stopped in the meantime
@@ -404,7 +404,7 @@ void PRIVATE ssh_server_read_subproc(int fd, void* priv) {
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) priv;
     if(ssh_server == NULL) {
         SAH_TRACEZ_ERROR(ME, "ssh_server is null");
-        return;    
+        return;
     }
 
     char buffer[1024];
@@ -414,7 +414,7 @@ void PRIVATE ssh_server_read_subproc(int fd, void* priv) {
     regmatch_t pmatch[nmatch];
 
     ssize_t bytes = read(fd, buffer, 1024);
-    if (bytes > 0) {
+    if(bytes > 0) {
         buffer[bytes] = 0;
         SAH_TRACEZ_INFO(ME, "STDERR: %s", buffer);
 
@@ -425,13 +425,13 @@ void PRIVATE ssh_server_read_subproc(int fd, void* priv) {
             new_session = false;
         }
         if(ret == 0) {
-            char *pid_str = strndup(buffer + pmatch[1].rm_so, pmatch[1].rm_eo - pmatch[1].rm_so);
-            char *user = strndup(buffer + pmatch[2].rm_so, pmatch[2].rm_eo - pmatch[2].rm_so);
-            char *ipaddr = strndup(buffer + pmatch[3].rm_so, pmatch[3].rm_eo - pmatch[3].rm_so);
-            char *port_str = strndup(buffer + pmatch[4].rm_so, pmatch[4].rm_eo - pmatch[4].rm_so);
+            char* pid_str = strndup(buffer + pmatch[1].rm_so, pmatch[1].rm_eo - pmatch[1].rm_so);
+            char* user = strndup(buffer + pmatch[2].rm_so, pmatch[2].rm_eo - pmatch[2].rm_so);
+            char* ipaddr = strndup(buffer + pmatch[3].rm_so, pmatch[3].rm_eo - pmatch[3].rm_so);
+            char* port_str = strndup(buffer + pmatch[4].rm_so, pmatch[4].rm_eo - pmatch[4].rm_so);
             uint32_t port;
             uint32_t pid;
-            
+
             SAH_TRACEZ_INFO(ME, "Parsed PID='%s', User='%s', IPAddress='%s', and Port='%s'", pid_str, user, ipaddr, port_str);
             amxc_var_t cast_uint;
             amxc_var_init(&cast_uint);
@@ -456,7 +456,7 @@ void PRIVATE ssh_server_read_subproc(int fd, void* priv) {
             free(port_str);
 
         } else if(ret != REG_NOMATCH) {
-            SAH_TRACEZ_ERROR(ME, "Executing the regex failed for '%s'", buffer);    
+            SAH_TRACEZ_ERROR(ME, "Executing the regex failed for '%s'", buffer);
         }
     }
 
@@ -479,7 +479,7 @@ static int ssh_server_create(ssh_server_instance_t** ssh_server,
     when_failed_trace(retval, exit, ERROR, "Can not create server control");
     // Monitor output of dropbear process
     fd = amxp_subproc_open_fd((*ssh_server)->proc_ctrl->proc, STDERR_FILENO);
-    if (fd != -1) {
+    if(fd != -1) {
         amxo_connection_add(ssh_server_get_parser(), fd, ssh_server_read_subproc, NULL, AMXO_CUSTOM, *ssh_server);
     }
 exit:
@@ -558,7 +558,7 @@ void _app_start(UNUSED const char* const event_name,
 void _ssh_toggle(UNUSED const char* const event_name,
                  const amxc_var_t* const event_data,
                  UNUSED void* const priv) {
-    SAH_TRACEZ_INFO(ME, "ssh_toogle");
+    SAH_TRACEZ_INFO(ME, "ssh_toggle");
     amxd_object_t* ssh = NULL;
 
     when_null(event_data, exit);

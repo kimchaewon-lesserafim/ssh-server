@@ -131,7 +131,7 @@ void ssh_handle_authorized_keys_changed(amxd_object_t* ssh_obj) {
     int ret = -1;
     FILE* keyfile = fopen(AUTHORIZED_KEY ".tmp", "w");
     when_null_trace(keyfile, exit, ERROR, "unable to open %s for writing: %s", AUTHORIZED_KEY ".tmp", strerror(errno));
-    
+
     ret = add_server_authkeys_to_file(ssh_obj, keyfile);
 
     fflush(keyfile);

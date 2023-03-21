@@ -93,9 +93,9 @@ exit:
 }
 
 amxd_status_t _Delete(amxd_object_t* session_object,
-                              UNUSED amxd_function_t* func,
-                              UNUSED amxc_var_t* args,
-                              UNUSED amxc_var_t* ret) {
+                      UNUSED amxd_function_t* func,
+                      UNUSED amxc_var_t* args,
+                      UNUSED amxc_var_t* ret) {
     amxd_status_t retval = amxd_status_unknown_error;
     when_null(session_object, exit);
     if(session_object) {

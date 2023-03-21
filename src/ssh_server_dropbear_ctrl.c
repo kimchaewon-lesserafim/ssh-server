@@ -142,7 +142,7 @@ int dropbear_ctrl_build_cmd(amxc_array_t* cmd, amxc_var_t* settings) {
 
         amxc_string_clean(&ka_cfg);
     }
-    
+
 // Only in dropbear 2022, not in 2019
     {
         uint32_t idle_timeout = GET_UINT32(settings, CFG_IDLE_TIMEOUT);

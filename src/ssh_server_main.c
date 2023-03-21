@@ -94,9 +94,9 @@ static int ssh_server_check_sessions(UNUSED amxd_object_t* templ,
                                      UNUSED void* priv) {
     ssh_server_instance_t* ssh_server = instance->priv;
     amxp_proc_ctrl_t* dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
-    
 
-    if(amxc_var_type_of(&dropbear_ctrl->child_proc_pids) != AMXC_VAR_ID_LIST){
+
+    if(amxc_var_type_of(&dropbear_ctrl->child_proc_pids) != AMXC_VAR_ID_LIST) {
         return -1;
     }
 
@@ -110,7 +110,7 @@ static int ssh_server_check_sessions(UNUSED amxd_object_t* templ,
 
         amxc_var_for_each(child_pid, &dropbear_ctrl->child_proc_pids) {
             uint32_t session_pid = amxc_var_dyncast(uint32_t, child_pid);
-        
+
             if(curr_pid == session_pid) {
                 gotya = true;
                 break;
@@ -123,7 +123,7 @@ static int ssh_server_check_sessions(UNUSED amxd_object_t* templ,
         }
         num_elemenents++;
     }
-    
+
     // if not the same amount of members -> probably missed one session to create
     const amxc_llist_t* pids = amxc_var_constcast(amxc_llist_t, &dropbear_ctrl->child_proc_pids);
     if((NULL != pids) && (amxc_llist_size(pids) != num_elemenents)) {
@@ -241,14 +241,14 @@ static int ssh_init(amxd_dm_t* dm, amxo_parser_t* parser) {
     amxp_timer_new(&app.timer, ssh_server_check, NULL);
 
     // To reuse the regex for successful connection
-    const char *regex_conn_ok_str = "^\\[([0-9]+)\\].*auth succeeded.*'(.*)'.*from ([a-fA-F0-9:\\.]+):([0-9]+)\n{0,1}$";
+    const char* regex_conn_ok_str = "^\\[([0-9]+)\\].*auth succeeded.*'(.*)'.*from ([a-fA-F0-9:\\.]+):([0-9]+)\n{0,1}$";
     int retval = regcomp(&app.session_conn_ok_regex, regex_conn_ok_str, REG_EXTENDED);
-    if (retval != 0) {
+    if(retval != 0) {
         SAH_TRACEZ_ERROR(ME, "Error compiling regex for session opened: %d", retval);
     }
-    const char *regex_conn_end_str = "^\\[([0-9]+)\\].*Exit \\((.*)\\) from <([a-fA-F0-9:\\.]+):([0-9]+)>.*\n{0,1}$";
+    const char* regex_conn_end_str = "^\\[([0-9]+)\\].*Exit \\((.*)\\) from <([a-fA-F0-9:\\.]+):([0-9]+)>.*\n{0,1}$";
     retval = regcomp(&app.session_conn_end_regex, regex_conn_end_str, REG_EXTENDED);
-    if (retval != 0) {
+    if(retval != 0) {
         SAH_TRACEZ_ERROR(ME, "Error compiling regex for session closed: %d", retval);
     }
 

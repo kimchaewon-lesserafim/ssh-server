@@ -78,6 +78,13 @@
 
 #include "dm_ssh_server.h"
 
+#define min(a, b)             \
+    ({                           \
+        __typeof__ (a) _a = (a); \
+        __typeof__ (b) _b = (b); \
+        _a < _b ? _a : _b;       \
+    })
+
 static int ssh_server_initialize(amxd_object_t* templ, amxd_object_t* instance, void* priv);
 
 static int ssh_server_start(UNUSED amxd_object_t* templ,
@@ -346,23 +353,25 @@ static void ssh_server_create_session_entry(amxd_object_t* sessions_obj,
     when_null(ipaddr, exit);
 
     // Insert into dm
-    amxc_var_t current_session;
-    amxd_object_t* new_inst = NULL;
+    amxd_trans_t transaction;
+    int retval = 0;
 
-    amxc_var_init(&current_session);
-    amxc_var_set_type(&current_session, AMXC_VAR_ID_HTABLE);
+    amxd_trans_init(&transaction);
+    amxd_trans_set_attr(&transaction, amxd_tattr_change_ro, true);
+    amxd_trans_select_object(&transaction, sessions_obj);
 
-    amxc_var_add_key(cstring_t, &current_session, "User", user);
-    amxc_var_add_key(cstring_t, &current_session, "IPAddress", ipaddr);
-    amxc_var_add_key(uint32_t, &current_session, "Port", port);
-    amxc_var_add_key(uint32_t, &current_session, "PID", pid);
+    amxd_trans_add_inst(&transaction, 0, NULL);
+    amxd_trans_set_value(cstring_t, &transaction, "User", user);
+    amxd_trans_set_value(cstring_t, &transaction, "IPAddress", ipaddr);
+    amxd_trans_set_value(uint32_t, &transaction, "Port", port);
+    amxd_trans_set_value(uint32_t, &transaction, "PID", pid);
 
-    int ret = amxd_object_add_instance(&new_inst, sessions_obj, NULL, 0, &current_session);
-    if(ret != amxd_status_ok) {
-        SAH_TRACEZ_ERROR(ME, "Creation of Session instance failed: %d", ret);
+    retval = amxd_trans_apply(&transaction, ssh_server_get_dm());
+
+    if(retval != amxd_status_ok) {
+        SAH_TRACEZ_ERROR(ME, "Creation of Session instance failed: %d", retval);
     }
-    amxd_object_emit_add_inst(new_inst);
-    amxc_var_clean(&current_session);
+    amxd_trans_clean(&transaction);
 
 exit:
     return;
@@ -373,30 +382,47 @@ static void ssh_server_remove_session_entry(amxd_object_t* sessions_obj,
                                             const char* user,
                                             const char* ipaddr,
                                             uint32_t port) {
+
     when_null(sessions_obj, exit);
     when_null(user, exit);
     when_null(ipaddr, exit);
 
-    amxd_object_for_each(instance, child_it, sessions_obj) {
-        amxd_object_t* instance_obj = amxc_llist_it_get_data(child_it, amxd_object_t, it);
-        // TODO Is PID unique? probably yes unless it is still present and stopped in the meantime
-        char* curr_user = amxd_object_get_value(cstring_t, instance_obj, "User", NULL);
-        char* curr_ipaddr = amxd_object_get_value(cstring_t, instance_obj, "IPAddress", NULL);
-        uint32_t curr_port = amxd_object_get_value(uint32_t, instance_obj, "Port", NULL);
-        uint32_t curr_pid = amxd_object_get_value(uint32_t, instance_obj, "PID", NULL);
+    amxd_trans_t transaction;
+    int retval = 0;
 
-        if((strcmp(curr_user, user) == 0) && (strcmp(curr_ipaddr, ipaddr) == 0) && (curr_port == port) && (curr_pid == pid)) {
-            amxd_object_emit_del_inst(instance_obj);
-            amxd_object_delete(&instance_obj);
-            free(curr_user);
-            free(curr_ipaddr);
-            return;
-        }
-        free(curr_user);
-        free(curr_ipaddr);
+    amxd_object_t* instance_obj = amxd_object_findf(sessions_obj,
+                                                    "[User=='%s' && "
+                                                    "IPAddress=='%s' && "
+                                                    "Port==%u && PID==%u].",
+                                                    user,
+                                                    ipaddr,
+                                                    port,
+                                                    pid);
+    // Gives null pointer when multiple instances are found
+    when_null(instance_obj, exit);
+
+    amxd_trans_init(&transaction);
+    amxd_trans_set_attr(&transaction, amxd_tattr_change_ro, true);
+    amxd_trans_select_object(&transaction, sessions_obj);
+
+    amxd_trans_del_inst(&transaction, amxd_object_get_index(instance_obj), NULL);
+
+    retval = amxd_trans_apply(&transaction, ssh_server_get_dm());
+
+    if(retval != amxd_status_ok) {
+        SAH_TRACEZ_ERROR(ME, "Deletion of Session instance failed: %d", retval);
     }
+    amxd_trans_clean(&transaction);
+
+    return;
+
 exit:
-    SAH_TRACEZ_ERROR(ME, "Could not find Session to remove: User='%s',IPAddress='%s',Port=%d", user, ipaddr, port);
+    SAH_TRACEZ_ERROR(ME, "Could not find Session to remove: User='%s',"
+                     "IPAddress='%s',"
+                     "Port=%d",
+                     user,
+                     ipaddr,
+                     port);
 }
 
 void PRIVATE ssh_server_read_subproc(int fd, void* priv) {
@@ -413,11 +439,14 @@ void PRIVATE ssh_server_read_subproc(int fd, void* priv) {
     ssize_t bytes = read(fd, buffer, 1024);
 
     if(bytes == -1) {
-        SAH_TRACEZ_ERROR(ME, "Reading dropbear log failed: %d (%s)", errno, strerror(errno));
+        SAH_TRACEZ_ERROR(ME,
+                         "Reading dropbear log failed: %d (%s)",
+                         errno,
+                         strerror(errno));
     } else if(bytes == 0) {
         SAH_TRACEZ_INFO(ME, "Reading dropbear log reached end of file.");
     } else if(bytes > 0) {
-        buffer[bytes] = 0;
+        buffer[min(bytes, 1023)] = 0;
         SAH_TRACEZ_INFO(ME, "Dropbear stderr:%s", buffer);
 
         // Execute the regular expression and capture the 4 groups
@@ -430,14 +459,25 @@ void PRIVATE ssh_server_read_subproc(int fd, void* priv) {
             amxd_object_t* session_obj = amxd_object_get_child(ssh_server->object, "Session");
             when_null(session_obj, exit);
 
-            char* pid_str = strndup(buffer + pmatch[1].rm_so, pmatch[1].rm_eo - pmatch[1].rm_so);
-            char* user = strndup(buffer + pmatch[2].rm_so, pmatch[2].rm_eo - pmatch[2].rm_so);
-            char* ipaddr = strndup(buffer + pmatch[3].rm_so, pmatch[3].rm_eo - pmatch[3].rm_so);
-            char* port_str = strndup(buffer + pmatch[4].rm_so, pmatch[4].rm_eo - pmatch[4].rm_so);
+            char* pid_str = strndup(buffer + pmatch[1].rm_so,
+                                    pmatch[1].rm_eo - pmatch[1].rm_so);
+            char* user = strndup(buffer + pmatch[2].rm_so,
+                                 pmatch[2].rm_eo - pmatch[2].rm_so);
+            char* ipaddr = strndup(buffer + pmatch[3].rm_so,
+                                   pmatch[3].rm_eo - pmatch[3].rm_so);
+            char* port_str = strndup(buffer + pmatch[4].rm_so,
+                                     pmatch[4].rm_eo - pmatch[4].rm_so);
             uint32_t port;
             uint32_t pid;
 
-            SAH_TRACEZ_INFO(ME, "Parsed PID='%s', User='%s', IPAddress='%s', and Port='%s'", pid_str, user, ipaddr, port_str);
+            SAH_TRACEZ_INFO(ME, "Parsed PID='%s',"
+                            "User='%s',"
+                            "IPAddress='%s' "
+                            "and Port='%s'",
+                            pid_str,
+                            user,
+                            ipaddr,
+                            port_str);
             amxc_var_t cast_uint;
             amxc_var_init(&cast_uint);
             amxc_var_set(cstring_t, &cast_uint, pid_str);
@@ -481,7 +521,12 @@ static int ssh_server_create(ssh_server_instance_t** ssh_server,
     // Monitor output of dropbear process
     fd = amxp_subproc_open_fd((*ssh_server)->proc_ctrl->proc, STDERR_FILENO);
     if(fd != -1) {
-        amxo_connection_add(ssh_server_get_parser(), fd, ssh_server_read_subproc, NULL, AMXO_CUSTOM, *ssh_server);
+        amxo_connection_add(ssh_server_get_parser(),
+                            fd,
+                            ssh_server_read_subproc,
+                            NULL,
+                            AMXO_CUSTOM,
+                            *ssh_server);
     }
 exit:
     return retval;

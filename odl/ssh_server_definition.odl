@@ -271,7 +271,7 @@
             * A non-volatile unique key used to reference this instance.
             * @version 10.1
             */
-            %unique %key string Alias;
+            %persistent %unique %key string Alias;
 
             /**
             * The user to whom the authorized key belongs to. 

@@ -80,7 +80,7 @@ int dropbear_ctrl_build_cmd(amxc_array_t* cmd, amxc_var_t* settings) {
 
     amxc_array_append_data(cmd, strdup("dropbear"));
     amxc_array_append_data(cmd, strdup("-F"));
-    // output to stderr
+    // Use stderr instead of default syslog
     amxc_array_append_data(cmd, strdup("-E"));
 
     if(!GET_BOOL(settings, CFG_ALLOW_PWD_LOGIN)) {
@@ -101,9 +101,8 @@ int dropbear_ctrl_build_cmd(amxc_array_t* cmd, amxc_var_t* settings) {
         amxc_array_append_data(cmd, amxc_string_take_buffer(&authtries_cfg));
         amxc_string_clean(&authtries_cfg);
     }
-    // by default use syslog instead of stderr
+
     // do not generate hostkeys automatically
-    // amxc_array_append_data(cmd, strdup("-E"));
     // amxc_array_append_data(cmd, strdup("-R"));
 
     {
@@ -112,8 +111,7 @@ int dropbear_ctrl_build_cmd(amxc_array_t* cmd, amxc_var_t* settings) {
         amxc_string_init(&port_cfg, 0);
         SAH_TRACEZ_INFO(ME, "port:%d", port);
         amxc_string_setf(&port_cfg, "-p%d", port);
-        amxc_array_append_data(cmd, strdup(port_cfg.buffer));
-        SAH_TRACEZ_INFO(ME, "port arg: %s", port_cfg.buffer);
+        amxc_array_append_data(cmd, amxc_string_take_buffer(&port_cfg));
 
         amxc_string_clean(&port_cfg);
     }
@@ -122,10 +120,9 @@ int dropbear_ctrl_build_cmd(amxc_array_t* cmd, amxc_var_t* settings) {
         const char* intf = GET_CHAR(settings, CFG_INTERFACE);
         amxc_string_t intf_cfg;
         amxc_string_init(&intf_cfg, 0);
-        SAH_TRACEZ_INFO(ME, "intferface:%s", intf);
+        SAH_TRACEZ_INFO(ME, "interface:%s", intf);
         amxc_string_setf(&intf_cfg, "-l%s", intf);
-        amxc_array_append_data(cmd, strdup(intf_cfg.buffer));
-        SAH_TRACEZ_INFO(ME, "intf arg: %s", intf_cfg.buffer);
+        amxc_array_append_data(cmd, amxc_string_take_buffer(&intf_cfg));
 
         amxc_string_clean(&intf_cfg);
     }
@@ -137,8 +134,7 @@ int dropbear_ctrl_build_cmd(amxc_array_t* cmd, amxc_var_t* settings) {
         amxc_string_init(&ka_cfg, 0);
         SAH_TRACEZ_INFO(ME, "keepalive:%d", keepalive);
         amxc_string_setf(&ka_cfg, "-K%d", keepalive);
-        amxc_array_append_data(cmd, strdup(ka_cfg.buffer));
-        SAH_TRACEZ_INFO(ME, "keepalive arg: %s", ka_cfg.buffer);
+        amxc_array_append_data(cmd, amxc_string_take_buffer(&ka_cfg));
 
         amxc_string_clean(&ka_cfg);
     }
@@ -150,8 +146,7 @@ int dropbear_ctrl_build_cmd(amxc_array_t* cmd, amxc_var_t* settings) {
         amxc_string_init(&it_cfg, 0);
         SAH_TRACEZ_INFO(ME, "idle_timeout:%d", idle_timeout);
         amxc_string_setf(&it_cfg, "-I%d", idle_timeout);
-        amxc_array_append_data(cmd, strdup(it_cfg.buffer));
-        SAH_TRACEZ_INFO(ME, "idle_timeout arg: %s", it_cfg.buffer);
+        amxc_array_append_data(cmd, amxc_string_take_buffer(&it_cfg));
 
         amxc_string_clean(&it_cfg);
     }

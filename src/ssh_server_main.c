@@ -92,16 +92,21 @@ static ssh_server_t app;
 static int ssh_server_check_sessions(UNUSED amxd_object_t* templ,
                                      amxd_object_t* instance,
                                      UNUSED void* priv) {
+    amxd_trans_t transaction;
+    int retval = -1;
+    size_t num_elemenents = 0;
     ssh_server_instance_t* ssh_server = instance->priv;
     amxp_proc_ctrl_t* dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
 
-
     if(amxc_var_type_of(&dropbear_ctrl->child_proc_pids) != AMXC_VAR_ID_LIST) {
-        return -1;
+        return retval;
     }
 
     amxd_object_t* sessions_obj = amxd_object_get_child(ssh_server->object, "Session");
-    size_t num_elemenents = 0;
+    when_null(sessions_obj, exit);
+
+    amxd_trans_init(&transaction);
+    amxd_trans_set_attr(&transaction, amxd_tattr_change_ro, true);
 
     amxd_object_for_each(instance, child_it, sessions_obj) {
         amxd_object_t* instance_obj = amxc_llist_it_get_data(child_it, amxd_object_t, it);
@@ -119,18 +124,30 @@ static int ssh_server_check_sessions(UNUSED amxd_object_t* templ,
 
         if(!gotya) {
             SAH_TRACEZ_INFO(ME, "Removing non-existing Session with PID %d", curr_pid);
-            amxd_object_delete(&instance_obj);
+            amxd_trans_select_object(&transaction, sessions_obj);
+            amxd_trans_del_inst(&transaction, amxd_object_get_index(instance_obj), NULL);
         }
         num_elemenents++;
     }
 
-    // if not the same amount of members -> probably missed one session to create
-    const amxc_llist_t* pids = amxc_var_constcast(amxc_llist_t, &dropbear_ctrl->child_proc_pids);
-    if((NULL != pids) && (amxc_llist_size(pids) != num_elemenents)) {
-        SAH_TRACEZ_ERROR(ME, "Number of sessions '%zu' do not correspond to the number of processes '%zu'", num_elemenents, amxc_llist_size(pids));
+    retval = amxd_trans_apply(&transaction, ssh_server_get_dm());
+    if(retval != amxd_status_ok) {
+        SAH_TRACEZ_ERROR(ME, "Deletion of Session instance failed: %d", retval);
     }
 
-    return 0;
+    // if not the same amount of members -> probably missed one session to create
+    const amxc_llist_t* pids = amxc_var_constcast(amxc_llist_t,
+                                                  &dropbear_ctrl->child_proc_pids);
+    if((NULL != pids) && (amxc_llist_size(pids) != num_elemenents)) {
+        SAH_TRACEZ_ERROR(ME, "Number of sessions '%zu' do not correspond to the "
+                         "number of processes '%zu'",
+                         num_elemenents,
+                         amxc_llist_size(pids));
+    }
+
+    amxd_trans_clean(&transaction);
+exit:
+    return retval;
 }
 
 static void ssh_server_check(UNUSED amxp_timer_t* const timer,

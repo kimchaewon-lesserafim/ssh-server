@@ -118,7 +118,7 @@
                  * public key used for authentication (OpenSSH format) 
                  * @version 1.0
                  */
-                persistent string Key;
+                %persistent string Key;
             }
 
             /**

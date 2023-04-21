@@ -306,16 +306,25 @@
     on event "dm:object-changed" call ssh_server_duration_changed
         filter 'path matches "SSH\.Server\.[0-9]+\.$" && 
                 contains("parameters.AutoDisableDuration")';
+
     on event "dm:object-changed" call ssh_server_interface_changed
         filter 'path matches "SSH\.Server\.[0-9]+\.$" &&
                 (contains("parameters.Interface") || contains("parameters.IPVersion") )';
+
     on event "dm:object-changed" call ssh_server_settings_changed
         filter 'path matches "SSH\.Server\.[0-9]+\.$" && 
-                (contains("parameters.MaxAuthTries") || contains("parameters.AllowRootPasswordLogin") || contains("parameters.AllowRootLogin") || contains("parameters.AllowPasswordLogin") || contains("parameters.Port") || contains("parameters.IPv4AllowedSourcePrefix") || contains("parameters.IPv6AllowedSourcePrefix") || contains("parameters.IPv4AllowEmptySourcePrefix") || contains("parameters.IPv6AllowEmptySourcePrefix") )';
+                (contains("parameters.Port") || contains("parameters.IdleTimeout") || contains("parameters.KeepAlive") ||
+                 contains("parameters.AllowRootLogin") || contains("parameters.AllowPasswordLogin") ||
+                 contains("parameters.AllowRootPasswordLogin") || contains("parameters.MaxAuthTries") ||
+                 contains("parameters.AllowAllIPv4") || contains("parameters.IPv4AllowedSourcePrefix") ||
+                 contains("parameters.AllowAllIPv6") || contains("parameters.IPv6AllowedSourcePrefix"))';
+
     on event "dm:instance-added" call ssh_server_authorized_keys_changed
         filter 'path matches "SSH\.AuthorizedKey\.$"';
+
     on event "dm:instance-removed" call ssh_server_authorized_keys_changed
         filter 'path matches "SSH\.AuthorizedKey\.$"';
+
     on event "dm:object-changed" call ssh_server_authorized_keys_changed
         filter 'path matches "SSH\.AuthorizedKey\.[0-9]+\.$"'; 
 }

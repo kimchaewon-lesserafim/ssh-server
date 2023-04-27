@@ -65,5 +65,7 @@ int test_ssh_server_setup(void** state);
 int test_ssh_server_teardown(void** state);
 
 void test_ssh_monitors_session(void** state);
+void test_regex_parsing_start_of_dropbear_session(void** state);
+void test_regex_parsing_end_of_dropbear_session(void** state);
 
 #endif // __SSH_SERVER_SESSION_MONITOR_H__

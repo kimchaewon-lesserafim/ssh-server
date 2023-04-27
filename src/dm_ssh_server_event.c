@@ -379,24 +379,18 @@ exit:
 
 static void ssh_server_remove_session_entry(amxd_object_t* sessions_obj,
                                             uint32_t pid,
-                                            const char* user,
-                                            const char* ipaddr,
-                                            uint32_t port) {
+                                            const char* user) {
 
     when_null(sessions_obj, exit);
     when_null(user, exit);
-    when_null(ipaddr, exit);
 
     amxd_trans_t transaction;
     int retval = 0;
 
     amxd_object_t* instance_obj = amxd_object_findf(sessions_obj,
                                                     "[User=='%s' && "
-                                                    "IPAddress=='%s' && "
-                                                    "Port==%u && PID==%u].",
+                                                    " PID==%u].",
                                                     user,
-                                                    ipaddr,
-                                                    port,
                                                     pid);
     // Gives null pointer when multiple instances are found
     when_null(instance_obj, exit);
@@ -418,89 +412,128 @@ static void ssh_server_remove_session_entry(amxd_object_t* sessions_obj,
 
 exit:
     SAH_TRACEZ_ERROR(ME, "Could not find Session to remove: User='%s',"
-                     "IPAddress='%s',"
-                     "Port=%d",
+                     "PID=%d",
                      user,
-                     ipaddr,
-                     port);
+                     pid);
+}
+
+static bool ssh_server_dropbear_parse_session_start(const char* output, ssh_server_instance_t* ssh_server) {
+    char* pid_str;
+    char* user;
+    char* ipaddr;
+    char* port_str;
+    uint32_t port;
+    uint32_t pid;
+    int nmatch = 5; // pid, user, ipaddr, port
+    int ret;
+    regmatch_t pmatch[nmatch];
+    amxc_var_t cast_uint;
+
+    amxd_object_t* session_obj = amxd_object_get_child(ssh_server->object, "Session");
+    ret = regexec(ssh_server_get_session_ok_regex(), output, nmatch, pmatch, 0);
+
+    if((ret == REG_NOMATCH) || (NULL == session_obj)) {
+        return false;
+    }
+
+    pid_str = strndup(output + pmatch[1].rm_so,
+                      pmatch[1].rm_eo - pmatch[1].rm_so);
+    user = strndup(output + pmatch[2].rm_so,
+                   pmatch[2].rm_eo - pmatch[2].rm_so);
+    ipaddr = strndup(output + pmatch[3].rm_so,
+                     pmatch[3].rm_eo - pmatch[3].rm_so);
+    port_str = strndup(output + pmatch[4].rm_so,
+                       pmatch[4].rm_eo - pmatch[4].rm_so);
+
+    SAH_TRACEZ_INFO(ME, "Parsed PID='%s',"
+                    "User='%s',"
+                    "IPAddress='%s' "
+                    "and Port='%s'",
+                    pid_str,
+                    user,
+                    ipaddr,
+                    port_str);
+
+    // Convert str to integers
+    amxc_var_init(&cast_uint);
+    amxc_var_set(cstring_t, &cast_uint, pid_str);
+    pid = GET_UINT32(&cast_uint, NULL);
+    amxc_var_set(cstring_t, &cast_uint, port_str);
+    port = GET_UINT32(&cast_uint, NULL);
+    amxc_var_clean(&cast_uint);
+
+    ssh_server_create_session_entry(session_obj, pid, user, ipaddr, port);
+
+    free(pid_str);
+    free(user);
+    free(ipaddr);
+    free(port_str);
+
+    return true;
+}
+
+static bool ssh_server_dropbear_parse_session_end(const char* output, ssh_server_instance_t* ssh_server) {
+    char* pid_str;
+    char* user;
+    uint32_t pid;
+    int nmatch = 3; // pid, user
+    int ret;
+    regmatch_t pmatch[nmatch];
+    amxc_var_t cast_uint;
+    amxd_object_t* session_obj = amxd_object_get_child(ssh_server->object, "Session");
+    ret = regexec(ssh_server_get_session_end_regex(), output, nmatch, pmatch, 0);
+
+    if((ret == REG_NOMATCH) || (NULL == session_obj)) {
+        return false;
+    }
+
+    pid_str = strndup(output + pmatch[1].rm_so,
+                      pmatch[1].rm_eo - pmatch[1].rm_so);
+    user = strndup(output + pmatch[2].rm_so,
+                   pmatch[2].rm_eo - pmatch[2].rm_so);
+
+    SAH_TRACEZ_INFO(ME, "Parsed PID='%s',"
+                    "User='%s'",
+                    pid_str,
+                    user);
+
+    // Convert str to integers
+    amxc_var_init(&cast_uint);
+    amxc_var_set(cstring_t, &cast_uint, pid_str);
+    pid = GET_UINT32(&cast_uint, NULL);
+    amxc_var_clean(&cast_uint);
+
+    ssh_server_remove_session_entry(session_obj, pid, user);
+
+    free(pid_str);
+    free(user);
+
+    return true;
 }
 
 void PRIVATE ssh_server_read_subproc(int fd, void* priv) {
     SAH_TRACEZ_INFO(ME, "ssh_server_read_subproc");
+    char* line = NULL;
+    size_t len = 0;
+    ssize_t read = 0;
+    FILE* fp = NULL;
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) priv;
-    char buffer[1024];
-    int ret;
-    bool new_session = true;
-    int nmatch = 5;
-    regmatch_t pmatch[nmatch];
+    fp = fdopen(fd, "r");
 
-    when_null(ssh_server, exit);
+    when_null_trace(ssh_server, exit, ERROR, "SSH server is null");
+    when_null_trace(fp, exit, ERROR, "unable to open dropbear log: %s", strerror(errno));
 
-    ssize_t bytes = read(fd, buffer, 1024);
+    while((read = getline(&line, &len, fp)) != -1) {
+        SAH_TRACEZ_INFO(ME, "Dropbear stderr with length %zu:%s", read, line);
 
-    if(bytes == -1) {
-        SAH_TRACEZ_ERROR(ME,
-                         "Reading dropbear log failed: %d (%s)",
-                         errno,
-                         strerror(errno));
-    } else if(bytes == 0) {
-        SAH_TRACEZ_INFO(ME, "Reading dropbear log reached end of file.");
-    } else if(bytes > 0) {
-        buffer[min(bytes, 1023)] = 0;
-        SAH_TRACEZ_INFO(ME, "Dropbear stderr:%s", buffer);
-
-        // Execute the regular expression and capture the 4 groups
-        ret = regexec(ssh_server_get_session_ok_regex(), buffer, nmatch, pmatch, 0);
-        if(ret != 0) {
-            ret = regexec(ssh_server_get_session_end_regex(), buffer, nmatch, pmatch, 0);
-            new_session = false;
-        }
-        if(ret == 0) {
-            amxd_object_t* session_obj = amxd_object_get_child(ssh_server->object, "Session");
-            when_null(session_obj, exit);
-
-            char* pid_str = strndup(buffer + pmatch[1].rm_so,
-                                    pmatch[1].rm_eo - pmatch[1].rm_so);
-            char* user = strndup(buffer + pmatch[2].rm_so,
-                                 pmatch[2].rm_eo - pmatch[2].rm_so);
-            char* ipaddr = strndup(buffer + pmatch[3].rm_so,
-                                   pmatch[3].rm_eo - pmatch[3].rm_so);
-            char* port_str = strndup(buffer + pmatch[4].rm_so,
-                                     pmatch[4].rm_eo - pmatch[4].rm_so);
-            uint32_t port;
-            uint32_t pid;
-
-            SAH_TRACEZ_INFO(ME, "Parsed PID='%s',"
-                            "User='%s',"
-                            "IPAddress='%s' "
-                            "and Port='%s'",
-                            pid_str,
-                            user,
-                            ipaddr,
-                            port_str);
-            amxc_var_t cast_uint;
-            amxc_var_init(&cast_uint);
-            amxc_var_set(cstring_t, &cast_uint, pid_str);
-            pid = GET_UINT32(&cast_uint, NULL);
-            amxc_var_set(cstring_t, &cast_uint, port_str);
-            port = GET_UINT32(&cast_uint, NULL);
-            amxc_var_clean(&cast_uint);
-
-            if(new_session) {
-                ssh_server_create_session_entry(session_obj, pid, user, ipaddr, port);
-            } else {
-                ssh_server_remove_session_entry(session_obj, pid, user, ipaddr, port);
-            }
-
-            free(pid_str);
-            free(user);
-            free(ipaddr);
-            free(port_str);
-
-        } else if(ret != REG_NOMATCH) {
-            SAH_TRACEZ_ERROR(ME, "Executing the regex failed for '%s'", buffer);
+        if(!ssh_server_dropbear_parse_session_start(line, ssh_server) &&
+           !ssh_server_dropbear_parse_session_end(line, ssh_server)) {
+            SAH_TRACEZ_INFO(ME, "Dropbear output did not match with regex");
         }
     }
+    // Closing the pointer closes the fd as well and ends the reading
+    // fclose(fp);
+    free(line);
 exit:
     return;
 }

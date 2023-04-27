@@ -66,7 +66,7 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
-
+#include <regex.h>
 
 #include <amxc/amxc.h>
 #include <amxp/amxp.h>
@@ -328,12 +328,14 @@ int __wrap_amxp_proc_ctrl_stop(amxp_proc_ctrl_t* proc) {
 static const char* dropbear_log = "dropbear.log";
 static void dropbear_write_log(const char* str) {
     int fd = open(dropbear_log, O_RDWR | O_CREAT | O_TRUNC, 0644);
+    assert_int_not_equal(fd, -1);
     assert_int_not_equal(write(fd, str, strlen(str)), -1);
     close(fd);
 }
 
 static void trigger_session_handler(ssh_server_instance_t* ssh_server) {
     int fd = open(dropbear_log, O_RDONLY);
+    assert_int_not_equal(fd, -1);
     ssh_server_read_subproc(fd, ssh_server);
     close(fd);
     remove(dropbear_log);
@@ -514,3 +516,181 @@ void test_ssh_monitors_session(UNUSED void** state) {
     amxp_timers_check();
 }
 
+static void regex_no_match_non_start_end_lines(regex_t* regex, int nmatch) {
+    int ret;
+    char* line;
+    regmatch_t pmatch[nmatch];
+
+    line = "[1060012] Apr 27 14:03:34 Pubkey auth attempt with unknown algo for 'user' from fd22:33ee:e479::729:45190";
+    ret = regexec(regex, line, nmatch, pmatch, 0);
+    assert_int_equal(ret, REG_NOMATCH);
+
+    line = "[1059994] Apr 27 14:03:27 Not backgrounding";
+    ret = regexec(regex, line, nmatch, pmatch, 0);
+    assert_int_equal(ret, REG_NOMATCH);
+
+    line = "[1054190] Apr 27 13:29:37 Failed loading /etc/dropbear/dropbear_ed25519_host_key";
+    ret = regexec(regex, line, nmatch, pmatch, 0);
+    assert_int_equal(ret, REG_NOMATCH);
+
+    line = "[5632] Apr 27 11:13:34 Binding to interface 'br-lan'";
+    ret = regexec(regex, line, nmatch, pmatch, 0);
+    assert_int_equal(ret, REG_NOMATCH);
+
+    line = "[5636] Apr 27 11:14:00 Child connection from 192.168.1.100:45736";
+    ret = regexec(regex, line, nmatch, pmatch, 0);
+    assert_int_equal(ret, REG_NOMATCH);
+
+    line = "[1059997] Apr 27 14:03:31 Child connection from fd22:33ee:e479::729:45186";
+    ret = regexec(regex, line, nmatch, pmatch, 0);
+    assert_int_equal(ret, REG_NOMATCH);
+
+    line = "[5636] Apr 27 11:14:00 Exit before auth: Exited normally";
+    ret = regexec(regex, line, nmatch, pmatch, 0);
+    assert_int_equal(ret, REG_NOMATCH);
+
+    line = "[6071] Apr 27 12:11:12 Bad password attempt for 'root' from 192.168.1.100:53768";
+    ret = regexec(regex, line, nmatch, pmatch, 0);
+    assert_int_equal(ret, REG_NOMATCH);
+
+    line = "[6071] Apr 27 12:11:12 Exit before auth (user 'root', 3 fails): Exited normally";
+    ret = regexec(regex, line, nmatch, pmatch, 0);
+    assert_int_equal(ret, REG_NOMATCH);
+
+    line = "[698654] Apr 27 12:16:47 Early exit: Terminated by signal";
+    ret = regexec(regex, line, nmatch, pmatch, 0);
+    assert_int_equal(ret, REG_NOMATCH);
+}
+
+void test_regex_parsing_start_of_dropbear_session(UNUSED void** state) {
+    int ret;
+    char* line;
+    int nmatch = 5;
+    regmatch_t pmatch[nmatch];
+    regex_t* session_conn_ok_regex = ssh_server_get_session_ok_regex();
+
+    line = "[5637] Apr 27 11:14:11 Password auth succeeded for 'root' from 192.168.1.100:45750";
+    ret = regexec(session_conn_ok_regex, line, nmatch, pmatch, 0);
+    assert_int_not_equal(ret, REG_NOMATCH);
+
+    // Begin of session for dropbear 2019
+    line = "[878564] Apr 27 12:33:44 Pubkey auth succeeded for 'user' with key sha1!! c3:91:d3:3f:e9:74:18:ee:ed:f4:b1:43:c7:f0:02:e4:5e:9b:41:86 from 127.0.0.1:50846";
+    ret = regexec(session_conn_ok_regex, line, nmatch, pmatch, 0);
+    assert_int_not_equal(ret, REG_NOMATCH);
+
+    // Begin of session for dropbear 2022
+    line = "[1055222] Apr 27 14:00:10 Pubkey auth succeeded for 'user' with ecdsa-sha2-nistp256 key SHA256:TToWSMyqhYLatBFDwt7xI6HBVCnB44R8RaQWU+t959E from fd22:33ee:e479::729:48936";
+    ret = regexec(session_conn_ok_regex, line, nmatch, pmatch, 0);
+    assert_int_not_equal(ret, REG_NOMATCH);
+
+    line = "[1055244] Apr 27 14:00:25 Pubkey auth succeeded for 'user' with ssh-rsa key SHA256:Wq7/TOVSZZB78qBpNhsdJUJx8NhZ6iZHQbbLKUK0AH0 from fd22:33ee:e479::729:50672";
+    ret = regexec(session_conn_ok_regex, line, nmatch, pmatch, 0);
+    assert_int_not_equal(ret, REG_NOMATCH);
+
+    line = "[1055204] Apr 27 14:00:00 Pubkey auth succeeded for 'user' with ssh-ed25519 key SHA256:UNwIf9oACnxdkqMrtJIXM2Dyy4FM1jCC0sb6vkvr898 from fd22:33ee:e479::729:57092";
+    ret = regexec(session_conn_ok_regex, line, nmatch, pmatch, 0);
+    assert_int_not_equal(ret, REG_NOMATCH);
+
+    // SHOULD NOT MATCH:
+    // End of session for 2019
+    line = "[878564] Apr 27 12:33:56 Exit (admin): Terminated by signal";
+    ret = regexec(session_conn_ok_regex, line, nmatch, pmatch, 0);
+    assert_int_equal(ret, REG_NOMATCH);
+
+    line = "[693578] Apr 27 11:08:26 Exit (holmes): Disconnect received\n";
+    ret = regexec(session_conn_ok_regex, line, nmatch, pmatch, 0);
+    assert_int_equal(ret, REG_NOMATCH);
+
+    // End of session for 2022
+    line = "[38203] Mar 09 14:26:59 Exit (sah) from <192.168.68.68:6666>: Disconnect received\n";
+    ret = regexec(session_conn_ok_regex, line, nmatch, pmatch, 0);
+    assert_int_equal(ret, REG_NOMATCH);
+
+    line = "[38203] Mar 09 14:26:59 Exit (bot) from <192.168.68.68:6666>: Idle timeout";
+    ret = regexec(session_conn_ok_regex, line, nmatch, pmatch, 0);
+    assert_int_equal(ret, REG_NOMATCH);
+
+    line = "[38203] Mar 09 14:26:59 Exit (mozes) from <fd35:2e30:4632:0:e6c6:7348:3946:257f:6666>: Idle timeout";
+    ret = regexec(session_conn_ok_regex, line, nmatch, pmatch, 0);
+    assert_int_equal(ret, REG_NOMATCH);
+
+    regex_no_match_non_start_end_lines(session_conn_ok_regex, nmatch);
+}
+
+void test_regex_parsing_end_of_dropbear_session(UNUSED void** state) {
+    int ret;
+    char* line;
+    char* pid_str;
+    char* user;
+    int nmatch = 3;
+    regmatch_t pmatch[nmatch];
+    regex_t* session_conn_end_regex = ssh_server_get_session_end_regex();
+
+    // The following regex also extracts port and ip for 2022
+    // "^\\[([0-9]+)\\].*Exit \\((.*)\\) from <([a-fA-F0-9:\\.]+):([0-9]+)>.*\n{0,1}$";
+
+    // End of session for 2019
+    line = "[878564] Apr 27 12:33:56 Exit (admin): Terminated by signal";
+    ret = regexec(session_conn_end_regex, line, nmatch, pmatch, 0);
+    assert_int_not_equal(ret, REG_NOMATCH);
+
+    line = "[878601] Apr 27 12:34:28 Exit (sahbot): Idle timeout";
+    ret = regexec(session_conn_end_regex, line, nmatch, pmatch, 0);
+    assert_int_not_equal(ret, REG_NOMATCH);
+
+    line = "[693578] Apr 27 11:08:26 Exit (sherlock): Disconnect received";
+    ret = regexec(session_conn_end_regex, line, nmatch, pmatch, 0);
+    assert_int_not_equal(ret, REG_NOMATCH);
+
+    line = "[693578] Apr 27 11:08:26 Exit (holmes): Disconnect received\n";
+    ret = regexec(session_conn_end_regex, line, nmatch, pmatch, 0);
+    assert_int_not_equal(ret, REG_NOMATCH);
+    // Check group
+    pid_str = strndup(line + pmatch[1].rm_so,
+                      pmatch[1].rm_eo - pmatch[1].rm_so);
+    user = strndup(line + pmatch[2].rm_so,
+                   pmatch[2].rm_eo - pmatch[2].rm_so);
+    assert_string_equal(pid_str, "693578");
+    assert_string_equal(user, "holmes");
+    free(pid_str);
+    free(user);
+
+    // End of session for 2022
+    line = "[38203] Mar 09 14:26:59 Exit (sah) from <192.168.68.68:6666>: Disconnect received\n";
+    ret = regexec(session_conn_end_regex, line, nmatch, pmatch, 0);
+    assert_int_not_equal(ret, REG_NOMATCH);
+    // Check group
+    pid_str = strndup(line + pmatch[1].rm_so,
+                      pmatch[1].rm_eo - pmatch[1].rm_so);
+    user = strndup(line + pmatch[2].rm_so,
+                   pmatch[2].rm_eo - pmatch[2].rm_so);
+    assert_string_equal(pid_str, "38203");
+    assert_string_equal(user, "sah");
+    free(pid_str);
+    free(user);
+
+    line = "[38203] Mar 09 14:26:59 Exit (bot) from <192.168.68.68:6666>: Idle timeout";
+    ret = regexec(session_conn_end_regex, line, nmatch, pmatch, 0);
+    assert_int_not_equal(ret, REG_NOMATCH);
+
+    line = "[38203] Mar 09 14:26:59 Exit (mozes) from <fd35:2e30:4632:0:e6c6:7348:3946:257f:6666>: Idle timeout";
+    ret = regexec(session_conn_end_regex, line, nmatch, pmatch, 0);
+    assert_int_not_equal(ret, REG_NOMATCH);
+
+    // SHOULD NOT MATCH:
+    line = "[5637] Apr 27 11:14:11 Password auth succeeded for 'root' from 192.168.1.100:45750";
+    ret = regexec(session_conn_end_regex, line, nmatch, pmatch, 0);
+    assert_int_equal(ret, REG_NOMATCH);
+
+    // Begin of session for dropbear 2019
+    line = "[878564] Apr 27 12:33:44 Pubkey auth succeeded for 'user' with key sha1!! c3:91:d3:3f:e9:74:18:ee:ed:f4:b1:43:c7:f0:02:e4:5e:9b:41:86 from 127.0.0.1:50846";
+    ret = regexec(session_conn_end_regex, line, nmatch, pmatch, 0);
+    assert_int_equal(ret, REG_NOMATCH);
+
+    // Begin of session for dropbear 2022
+    line = "[1055222] Apr 27 14:00:10 Pubkey auth succeeded for 'user' with ecdsa-sha2-nistp256 key SHA256:TToWSMyqhYLatBFDwt7xI6HBVCnB44R8RaQWU+t959E from fd22:33ee:e479::729:48936";
+    ret = regexec(session_conn_end_regex, line, nmatch, pmatch, 0);
+    assert_int_equal(ret, REG_NOMATCH);
+
+    regex_no_match_non_start_end_lines(session_conn_end_regex, nmatch);
+}

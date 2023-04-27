@@ -257,7 +257,8 @@ static int ssh_init(amxd_dm_t* dm, amxo_parser_t* parser) {
     if(retval != 0) {
         SAH_TRACEZ_ERROR(ME, "Error compiling regex for session opened: %d", retval);
     }
-    const char* regex_conn_end_str = "^\\[([0-9]+)\\].*Exit \\((.*)\\) from <([a-fA-F0-9:\\.]+):([0-9]+)>.*\n{0,1}$";
+    // Output for dropbear 2022 also gives port and ip
+    const char* regex_conn_end_str = "^\\[([0-9]+)\\].*Exit \\((.*)\\).*:.*\n{0,1}$";
     retval = regcomp(&app.session_conn_end_regex, regex_conn_end_str, REG_EXTENDED);
     if(retval != 0) {
         SAH_TRACEZ_ERROR(ME, "Error compiling regex for session closed: %d", retval);

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.4.5 - 2023-06-15(10:27:36 +0000)
+
+### Other
+
+- [BBF][TR-181]Device.SSH Server support (AuthorizedKey on wrong location)
+
 ## Release v0.4.4 - 2023-05-02(14:05:32 +0000)
 
 ## Release v0.4.3 - 2023-04-17(08:29:42 +0000)

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.4.6 - 2023-07-03(13:26:13 +0000)
+
+### Fixes
+
+- Init script has no shutdown function
+
 ## Release v0.4.5 - 2023-06-15(10:27:36 +0000)
 
 ### Other

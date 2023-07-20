@@ -93,6 +93,11 @@ static void handle_events(void) {
     printf("\n");
 }
 
+static void _handle_events_no_print(void) {
+    while(amxp_signal_read() == 0) {
+    }
+}
+
 static void read_sigalrm(void) {
     sigset_t mask;
     int sfd;
@@ -693,4 +698,46 @@ void test_regex_parsing_end_of_dropbear_session(UNUSED void** state) {
     assert_int_equal(ret, REG_NOMATCH);
 
     regex_no_match_non_start_end_lines(session_conn_end_regex, nmatch);
+}
+
+void test_ssh_monitors_stress_test(UNUSED void** state) {
+    amxd_object_t* server = NULL;
+    char* status = NULL;
+    int i = 0;
+    int NB_SESSIONS = 100;
+    will_return_always(__wrap_amxp_proc_ctrl_start, 0);
+    amxp_sigmngr_trigger_signal(&dm.sigmngr, "app:start", NULL);
+    server = amxd_dm_findf(&dm, "SSH.Server.1.");
+    assert_non_null(server);
+    assert_true(amxd_object_get_value(bool, server, "Enable", NULL));
+    status = amxd_object_get_value(cstring_t, server, "State", NULL);
+
+    assert_string_equal(status, "Enabled");
+    free(status);
+
+    ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
+    intf_getfirst_cb_ext("lan", ssh_server);
+    handle_events();
+    status = amxd_object_get_value(cstring_t, server, "State", NULL);
+    assert_string_equal(status, "Running");
+    free(status);
+
+    print_message("wait sig alrm");
+    read_sigalrm();
+    amxp_timers_calculate();
+    amxp_timers_check();
+
+    for(i = 0; i < NB_SESSIONS; i++) {
+        session_start(ssh_server, "user", "192.168.1.100", 9999 + i, 26666 + i);
+        _handle_events_no_print();
+    }
+
+    for(i = 0; i < NB_SESSIONS; i++) {
+        session_stop(ssh_server, "user", "192.168.1.100", 9999 + i, 26666 + i);
+        _handle_events_no_print();
+    }
+
+    read_sigalrm();
+    amxp_timers_calculate();
+    amxp_timers_check();
 }

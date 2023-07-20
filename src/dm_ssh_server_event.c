@@ -518,7 +518,9 @@ void PRIVATE ssh_server_read_subproc(int fd, void* priv) {
     ssize_t read = 0;
     FILE* fp = NULL;
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) priv;
-    fp = fdopen(fd, "r");
+    // Dup because fclose closes the fd as well and thus stops the reading
+    int _fd = dup(fd);
+    fp = fdopen(_fd, "r");
 
     when_null_trace(ssh_server, exit, ERROR, "SSH server is null");
     when_null_trace(fp, exit, ERROR, "unable to open dropbear log: %s", strerror(errno));
@@ -531,8 +533,7 @@ void PRIVATE ssh_server_read_subproc(int fd, void* priv) {
             SAH_TRACEZ_INFO(ME, "Dropbear output did not match with regex");
         }
     }
-    // Closing the pointer closes the fd as well and ends the reading
-    // fclose(fp);
+    fclose(fp);
     free(line);
 exit:
     return;

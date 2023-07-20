@@ -201,15 +201,40 @@ int __wrap_amxm_close_all(void) {
     return 0;
 }
 
+// FIREWALL CONFIGURATTION
+// Somehow we need to check the configuration of the firewall.
+// Lets store a copy of the arguments in a key-value map to allow
+// verification in the tests.
+// Initialized in the setup and cleaned in the teardown of this test suite
+static amxc_var_t* test_fw_entries = NULL;
+
 int __wrap_amxm_execute_function(const char* const shared_object_name,
                                  const char* const module_name,
                                  const char* const func_name,
-                                 UNUSED amxc_var_t* args,
+                                 amxc_var_t* args,
                                  UNUSED amxc_var_t* ret) {
+    printf("amxm_execute_function\n");
     int retval = -1;
+    const char* id = NULL;
+    amxc_var_t* copy_var = NULL;
     when_str_empty(shared_object_name, leave);
     when_str_empty(module_name, leave);
     when_str_empty(func_name, leave);
+    when_null(args, leave); // Delete/add fw entry needs args
+
+    assert_non_null(test_fw_entries);
+
+    if((strcmp(module_name, "fw") == 0) && (strcmp(func_name, "set_service") == 0)) {
+        id = GETP_CHAR(args, "id");
+        assert_non_null(id);
+        copy_var = amxc_var_take_key(test_fw_entries, id);
+        if(NULL != copy_var) {
+            // printf("Deleting previous %s from cache\n", id);
+            amxc_var_delete(&copy_var);
+        }
+
+        assert_int_equal(amxc_var_set_key(test_fw_entries, id, args, AMXC_VAR_FLAG_COPY), 0);
+    }
     retval = 0;
 leave:
     return retval;
@@ -372,6 +397,10 @@ int test_ssh_server_setup(UNUSED void** state) {
     amxp_signal_t* signal = NULL;
     amxc_var_t* ssh_server_config = NULL;
 
+    // Not the best approach, but it works
+    amxc_var_new(&test_fw_entries);
+    amxc_var_set_type(test_fw_entries, AMXC_VAR_ID_HTABLE);
+
     assert_int_equal(amxd_dm_init(&dm), amxd_status_ok);
     assert_int_equal(amxo_parser_init(&parser), 0);
 
@@ -405,6 +434,8 @@ int test_ssh_server_setup(UNUSED void** state) {
 
 int test_ssh_server_teardown(UNUSED void** state) {
     _ssh_server_main(1, &dm, &parser);
+    // Not the best approach, but it works
+    amxc_var_delete(&test_fw_entries);
 
     amxo_parser_clean(&parser);
     amxd_dm_clean(&dm);
@@ -994,3 +1025,87 @@ void test_ssh_server_destroy_action_can_not_be_used_for_other_action(UNUSED void
     amxc_var_clean(&retval);
 }
 
+void test_ssh_server_allow_all_ipvx(UNUSED void** state) {
+    amxd_object_t* server = NULL;
+    amxd_trans_t transaction;
+    ssh_server_instance_t* ssh_server = NULL;
+    amxc_var_t* fw_entry = NULL;
+
+    amxd_trans_init(&transaction);
+    amxd_trans_select_pathf(&transaction, "SSH.Server.");
+    amxd_trans_add_inst(&transaction, 0, "beast");
+    amxd_trans_set_value(bool, &transaction, "Enable", true);
+    amxd_trans_set_value(bool, &transaction, "AllowAllIPv4", true);
+    amxd_trans_set_value(bool, &transaction, "AllowAllIPv6", true);
+    amxd_trans_set_value(uint8_t, &transaction, "IPVersion", 0);
+
+    amxd_trans_set_value(cstring_t, &transaction, "Interface", "beast");
+    amxd_trans_set_value(cstring_t, &transaction, "IPv4AllowedSourcePrefix", "192.168.0.0/24");
+    amxd_trans_set_value(cstring_t, &transaction, "IPv6AllowedSourcePrefix", "2001:db8:1234:72a2::/64");
+
+    assert_int_equal(amxd_trans_apply(&transaction, &dm), 0);
+    amxd_trans_clean(&transaction);
+
+    handle_events();
+
+    server = amxd_dm_findf(&dm, "SSH.Server.beast.");
+    assert_non_null(server);
+    ssh_server = (ssh_server_instance_t*) server->priv;
+    assert_non_null(ssh_server);
+
+    // Checking IPvX, first all allowed
+    assert_int_equal(amxd_object_get_value(uint8_t, server, "IPVersion", NULL), 0);
+    assert_true(amxd_object_get_value(bool, server, "AllowAllIPv4", NULL));
+    assert_true(amxd_object_get_value(bool, server, "AllowAllIPv6", NULL));
+
+    // All IPv4, hence empty IPv4AllowedSourcePrefix in FW setting
+    assert_str_attr_equal(server, "IPv4AllowedSourcePrefix", "192.168.0.0/24");
+    assert_str_attr_equal(server, "IPv6AllowedSourcePrefix", "2001:db8:1234:72a2::/64");
+
+    will_return_always(__wrap_amxp_proc_ctrl_start, 0);
+    intf_getfirst_cb_ext("beast", ssh_server);
+    handle_events();
+
+    // IPv4
+    assert_non_null(ssh_server->ipv4_fw_serviceid);
+    fw_entry = amxc_var_get_key(test_fw_entries, ssh_server->ipv4_fw_serviceid, 0);
+    assert_non_null(fw_entry);
+
+    // No prefix should be used, because AllowAllIPv4
+    assert_string_equal(GETP_CHAR(fw_entry, "source_prefix"), "");
+
+    // IPv6
+    assert_non_null(ssh_server->ipv6_fw_serviceid);
+    fw_entry = amxc_var_get_key(test_fw_entries, ssh_server->ipv4_fw_serviceid, 0);
+    assert_non_null(fw_entry);
+
+    // No prefix should be used, because AllowAllIPv4
+    assert_string_equal(GETP_CHAR(fw_entry, "source_prefix"), "");
+
+    // Switch AllowAllIPv4 to false:
+    amxd_trans_init(&transaction);
+    amxd_trans_select_pathf(&transaction, "SSH.Server.beast");
+    amxd_trans_set_value(bool, &transaction, "AllowAllIPv4", false);
+    amxd_trans_set_value(bool, &transaction, "AllowAllIPv6", false);
+    assert_int_equal(amxd_trans_apply(&transaction, &dm), 0);
+    amxd_trans_clean(&transaction);
+
+    will_return_always(__wrap_amxp_proc_ctrl_stop, 0);
+    handle_events();
+
+    // IPv4
+    assert_non_null(ssh_server->ipv4_fw_serviceid);
+    fw_entry = amxc_var_get_key(test_fw_entries, ssh_server->ipv4_fw_serviceid, 0);
+    assert_non_null(fw_entry);
+
+    // No prefix should be used, because AllowAllIPv4
+    assert_string_equal(GETP_CHAR(fw_entry, "source_prefix"), "192.168.0.0/24");
+
+    // IPv6
+    assert_non_null(ssh_server->ipv6_fw_serviceid);
+    fw_entry = amxc_var_get_key(test_fw_entries, ssh_server->ipv6_fw_serviceid, 0);
+    assert_non_null(fw_entry);
+
+    // No prefix should be used, because AllowAllIPv4
+    assert_string_equal(GETP_CHAR(fw_entry, "source_prefix"), "2001:db8:1234:72a2::/64");
+}

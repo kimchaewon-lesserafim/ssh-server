@@ -279,6 +279,11 @@ int ssh_server_enable_fw_services(amxd_object_t* server) {
     }
     retval = 0;
     if((ipversion == 0) || (ipversion == 4)) {
+        if(allowallipv4) {
+            // IPv4 prefix ignored when all allowed
+            free(allowed_ipv4_srcprefix);
+            allowed_ipv4_srcprefix = strdup("");
+        }
         retval = ssh_server_add_fw_service(&ssh_server->ipv4_fw_serviceid,
                                            intf,
                                            port,
@@ -286,6 +291,11 @@ int ssh_server_enable_fw_services(amxd_object_t* server) {
                                            allowed_ipv4_srcprefix);
     }
     if((ipversion == 0) || (ipversion == 6)) {
+        if(allowallipv6) {
+            // IPv6 prefix ignored when all allowed
+            free(allowed_ipv6_srcprefix);
+            allowed_ipv6_srcprefix = strdup("");
+        }
         if(retval == 0) {
             retval = ssh_server_add_fw_service(&ssh_server->ipv6_fw_serviceid,
                                                intf,

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.4.8 - 2023-07-20(13:21:34 +0000)
+
+### Other
+
+- [PRPL][SSH]Allowsourceprefix should not be taken into account when allowallipv4/6 is enabled
+
 ## Release v0.4.7 - 2023-07-20(13:17:04 +0000)
 
 ### Fixes

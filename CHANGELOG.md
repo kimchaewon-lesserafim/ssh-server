@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.4.7 - 2023-07-20(13:17:04 +0000)
+
+### Fixes
+
+- [PRPL][ORANGE POC]SSHD : potential memory leak
+
 ## Release v0.4.6 - 2023-07-03(13:26:13 +0000)
 
 ### Fixes

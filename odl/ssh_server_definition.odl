@@ -135,6 +135,27 @@
             %persistent uint32 MaxAuthTries = 3;
 
             /**
+             * AuthorizedKey table
+             * Used to allow remote login with a key (eg: rsa) instead of a password  
+             * @version 1.0
+             */
+            %protected object AuthorizedKey[] {
+                counted with AuthorizedKeyNumberOfEntries;
+
+                /**
+                 * A non-volatile unique key used to reference this instance.
+                 * @version 1.0
+                 */
+                %protected %unique %key string Alias;
+
+                /**
+                 * public key used for authentication (OpenSSH format) 
+                 * @version 1.0
+                 */
+                %protected string Key;
+            }
+
+            /**
              * Allow access from any IPv4 address. The source prefixes defined in 
              * IPv4AllowedSourcePrefix will be ignored.	
              * @version 10.1

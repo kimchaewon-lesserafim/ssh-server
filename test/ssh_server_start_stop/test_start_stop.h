@@ -79,5 +79,6 @@ void test_ssh_server_is_restarted_if_settings_changed(void** state);
 void test_ssh_server_can_stop_sessions(void** state);
 void test_ssh_server_destroy_action_can_not_be_used_for_other_action(void** state);
 void test_ssh_server_allow_all_ipvx(void** state);
+void test_ssh_server_move_old_authorized_key(void** state);
 
 #endif // __SSH_SERVER_START_STOP_H__

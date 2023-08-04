@@ -82,6 +82,7 @@ int main(void) {
         cmocka_unit_test(test_ssh_server_can_stop_sessions),
         cmocka_unit_test(test_ssh_server_destroy_action_can_not_be_used_for_other_action),
         cmocka_unit_test(test_ssh_server_allow_all_ipvx),
+        cmocka_unit_test(test_ssh_server_move_old_authorized_key),
     };
     return cmocka_run_group_tests(tests, test_ssh_server_setup, test_ssh_server_teardown);
 }

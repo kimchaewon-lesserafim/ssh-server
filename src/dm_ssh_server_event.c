@@ -821,7 +821,7 @@ void _ssh_server_authorized_keys_changed(UNUSED const char* const event_name,
     when_null(obj, exit);
     when_null(servers, exit);
     if((start == NULL) || (*start == false)) {
-        amxd_object_for_all(obj, "[State != 'Disabled'].", ssh_server_disable, NULL);
+        amxd_object_for_all(servers, "[State != 'Disabled'].", ssh_server_disable, NULL);
     }
     ssh_handle_authorized_keys_changed(obj);
     if((start == NULL) || (*start == false)) {

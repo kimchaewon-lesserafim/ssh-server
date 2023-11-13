@@ -54,6 +54,18 @@
             }
 
             /**
+             * Restrict the SSH access to the given group.
+             * Defaults to an empty string, meaning no restriction is configured.
+             * Needs to be present at Device.Users.<Group>
+             * @version 10.1
+             */
+            %persistent string '${prefix_}GroupRestriction' = "" {
+                on action validate call check_is_object_ref;
+                on action write call set_object_ref;
+                on action destroy call destroy_object_ref;
+            }
+
+            /**
              * The status of this ssh server.
              * Enumeration of: Disabled, Enabled, Error, Error_Misconfigured.
              * @version 10.1
@@ -76,11 +88,13 @@
 
             /**
              * Interface on which the server is listening for SSH remote login requests.
-             * Needs to be present at IP.Interface.<Interface>
+             * The value MUST be the Path Name of a row in the Device.IP.Interface. table
              * @version 10.1
              */
             %persistent string Interface {
-                on action validate call check_maximum_length 256;
+                on action validate call check_is_object_ref;
+                on action write call set_object_ref;
+                on action destroy call destroy_object_ref;
             }
 
             /**
@@ -318,6 +332,10 @@
                  contains("parameters.AllowRootPasswordLogin") || contains("parameters.MaxAuthTries") ||
                  contains("parameters.AllowAllIPv4") || contains("parameters.IPv4AllowedSourcePrefix") ||
                  contains("parameters.AllowAllIPv6") || contains("parameters.IPv6AllowedSourcePrefix"))';
+
+    on event "dm:object-changed" call ssh_server_ssh_group_changed
+        filter 'path matches "SSH\.Server\.[0-9]+\.$" && 
+                contains("parameters.${prefix_}GroupRestriction")';
 
     on event "dm:instance-added" call ssh_server_authorized_keys_changed
         filter 'path matches "SSH\.AuthorizedKey\.$"';

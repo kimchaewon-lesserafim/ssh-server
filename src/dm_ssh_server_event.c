@@ -1,60 +1,54 @@
 /****************************************************************************
 **
-** Copyright (c) 2020 SoftAtHome
+** SPDX-License-Identifier: BSD-2-Clause-Patent
 **
-** Redistribution and use in source and binary forms, with or
-** without modification, are permitted provided that the following
-** conditions are met:
+** SPDX-FileCopyrightText: Copyright (c) 2023 SoftAtHome
 **
-** 1. Redistributions of source code must retain the above copyright
-** notice, this list of conditions and the following disclaimer.
+** Redistribution and use in source and binary forms, with or without modification,
+** are permitted provided that the following conditions are met:
 **
-** 2. Redistributions in binary form must reproduce the above
-** copyright notice, this list of conditions and the following
-** disclaimer in the documentation and/or other materials provided
-** with the distribution.
+** 1. Redistributions of source code must retain the above copyright notice,
+** this list of conditions and the following disclaimer.
 **
-** Subject to the terms and conditions of this license, each
-** copyright holder and contributor hereby grants to those receiving
-** rights under this license a perpetual, worldwide, non-exclusive,
-** no-charge, royalty-free, irrevocable (except for failure to
-** satisfy the conditions of this license) patent license to make,
-** have made, use, offer to sell, sell, import, and otherwise
-** transfer this software, where such license applies only to those
-** patent claims, already acquired or hereafter acquired, licensable
-** by such copyright holder or contributor that are necessarily
-** infringed by:
+** 2. Redistributions in binary form must reproduce the above copyright notice,
+** this list of conditions and the following disclaimer in the documentation
+** and/or other materials provided with the distribution.
 **
-** (a) their Contribution(s) (the licensed copyrights of copyright
-** holders and non-copyrightable additions of contributors, in
-** source or binary form) alone; or
+** Subject to the terms and conditions of this license, each copyright holder
+** and contributor hereby grants to those receiving rights under this license
+** a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+** (except for failure to satisfy the conditions of this license) patent license
+** to make, have made, use, offer to sell, sell, import, and otherwise transfer
+** this software, where such license applies only to those patent claims, already
+** acquired or hereafter acquired, licensable by such copyright holder or contributor
+** that are necessarily infringed by:
 **
-** (b) combination of their Contribution(s) with the work of
-** authorship to which such Contribution(s) was added by such
-** copyright holder or contributor, if, at the time the Contribution
-** is added, such addition causes such combination to be necessarily
-** infringed. The patent license shall not apply to any other
+** (a) their Contribution(s) (the licensed copyrights of copyright holders and
+** non-copyrightable additions of contributors, in source or binary form) alone;
+** or
+**
+** (b) combination of their Contribution(s) with the work of authorship to which
+** such Contribution(s) was added by such copyright holder or contributor, if,
+** at the time the Contribution is added, such addition causes such combination
+** to be necessarily infringed. The patent license shall not apply to any other
 ** combinations which include the Contribution.
 **
-** Except as expressly stated above, no rights or licenses from any
-** copyright holder or contributor is granted under this license,
-** whether expressly, by implication, estoppel or otherwise.
+** Except as expressly stated above, no rights or licenses from any copyright
+** holder or contributor is granted under this license, whether expressly, by
+** implication, estoppel or otherwise.
 **
 ** DISCLAIMER
 **
-** THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND
-** CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
-** INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
-** MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-** DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR
-** CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-** SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-** LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF
-** USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
-** AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
-** LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
-** ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
-** POSSIBILITY OF SUCH DAMAGE.
+** THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+** AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+** IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+** ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR CONTRIBUTORS BE
+** LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+** DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+** SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+** CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+** OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
+** USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 **
 ****************************************************************************/
 
@@ -86,6 +80,57 @@
     })
 
 static int ssh_server_initialize(amxd_object_t* templ, amxd_object_t* instance, void* priv);
+
+static int ssh_server_query_ssh_group(amxd_object_t* server) {
+    SAH_TRACEZ_INFO(ME, "ssh_server_query_ssh_group");
+    amxb_bus_ctx_t* bus_ctx = amxb_be_who_has("Device.Users.Group.");
+    ssh_server_instance_t* ssh_server = NULL;
+    amxc_string_t templ_str;
+    amxc_var_t res;
+    char* group_path = NULL;
+    const char* ssh_group = NULL;
+    int rv = -1;
+
+    amxc_string_init(&templ_str, 0);
+    amxc_var_init(&res);
+
+    when_null_trace(bus_ctx, exit, ERROR, "No bus_ctx");
+
+    ssh_server = (ssh_server_instance_t*) server->priv;
+    when_null_trace(ssh_server, exit, ERROR, "No ssh server");
+
+    amxc_string_setf(&templ_str, "%sGroupRestriction", ssh_server_get_vendor_prefix());
+    group_path = amxd_object_get_value(cstring_t, server, amxc_string_get(&templ_str, 0), NULL);
+
+    // When group_path is empty, no query is necessary
+    when_str_empty(group_path, noquery);
+
+    // We are not querying a parameter and mod-dmext makes sure there is no dot
+    // Reuse previous string
+    amxc_string_setf(&templ_str, "%s.Groupname", group_path);
+    rv = amxb_get(bus_ctx, amxc_string_get(&templ_str, 0), 0, &res, 0);
+    when_failed_trace(rv, exit, ERROR, "Failed to get SSH group '%s' from bus: %d", group_path, rv);
+
+    // [{ path = { Groupname = "group" } }]
+    ssh_group = GET_CHAR(GETI_ARG(GETI_ARG(&res, 0), 0), "Groupname");
+    when_str_empty_trace(ssh_group, exit, ERROR, "Empty parameter Groupname");
+
+noquery:
+    rv = 0;
+    // delete previous group
+    free(ssh_server->ssh_group);
+    ssh_server->ssh_group = NULL;
+
+    if(ssh_group != NULL) {
+        ssh_server->ssh_group = strdup(ssh_group);
+    }
+
+exit:
+    free(group_path);
+    amxc_string_clean(&templ_str);
+    amxc_var_clean(&res);
+    return rv;
+}
 
 static int ssh_server_start(UNUSED amxd_object_t* templ,
                             amxd_object_t* server,
@@ -585,6 +630,8 @@ int ssh_server_initialize(UNUSED amxd_object_t* templ,
     } else {
         ssh_server = instance->priv;
     }
+    // Make sure this query is before the callback from netmodel
+    ssh_server_query_ssh_group(instance);
     is_enabled = (bool*) priv;
     instance_enabled = amxd_object_get_value(bool, instance, "Enable", NULL);
     retval = 0;
@@ -829,6 +876,23 @@ void _ssh_server_interface_changed(UNUSED const char* const event_name,
             }
         }
     }
+exit:
+    return;
+}
+
+void _ssh_server_ssh_group_changed(UNUSED const char* const event_name,
+                                   const amxc_var_t* const event_data,
+                                   UNUSED void* const priv) {
+    SAH_TRACEZ_INFO(ME, "_ssh_server_ssh_group_changed");
+    amxd_object_t* server = NULL;
+
+    when_null_trace(event_data, exit, ERROR, "NULL argument event_data");
+
+    server = amxd_dm_signal_get_object(ssh_server_get_dm(), event_data);
+    when_null_trace(server, exit, ERROR, "No server");
+
+    when_failed(ssh_server_query_ssh_group(server), exit);
+    _ssh_server_settings_changed(NULL, event_data, NULL);
 exit:
     return;
 }

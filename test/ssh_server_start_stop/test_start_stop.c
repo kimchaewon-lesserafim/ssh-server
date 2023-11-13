@@ -1,60 +1,54 @@
 /****************************************************************************
 **
-** Copyright (c) 2020 SoftAtHome
+** SPDX-License-Identifier: BSD-2-Clause-Patent
 **
-** Redistribution and use in source and binary forms, with or
-** without modification, are permitted provided that the following
-** conditions are met:
+** SPDX-FileCopyrightText: Copyright (c) 2023 SoftAtHome
 **
-** 1. Redistributions of source code must retain the above copyright
-** notice, this list of conditions and the following disclaimer.
+** Redistribution and use in source and binary forms, with or without modification,
+** are permitted provided that the following conditions are met:
 **
-** 2. Redistributions in binary form must reproduce the above
-** copyright notice, this list of conditions and the following
-** disclaimer in the documentation and/or other materials provided
-** with the distribution.
+** 1. Redistributions of source code must retain the above copyright notice,
+** this list of conditions and the following disclaimer.
 **
-** Subject to the terms and conditions of this license, each
-** copyright holder and contributor hereby grants to those receiving
-** rights under this license a perpetual, worldwide, non-exclusive,
-** no-charge, royalty-free, irrevocable (except for failure to
-** satisfy the conditions of this license) patent license to make,
-** have made, use, offer to sell, sell, import, and otherwise
-** transfer this software, where such license applies only to those
-** patent claims, already acquired or hereafter acquired, licensable
-** by such copyright holder or contributor that are necessarily
-** infringed by:
+** 2. Redistributions in binary form must reproduce the above copyright notice,
+** this list of conditions and the following disclaimer in the documentation
+** and/or other materials provided with the distribution.
 **
-** (a) their Contribution(s) (the licensed copyrights of copyright
-** holders and non-copyrightable additions of contributors, in
-** source or binary form) alone; or
+** Subject to the terms and conditions of this license, each copyright holder
+** and contributor hereby grants to those receiving rights under this license
+** a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+** (except for failure to satisfy the conditions of this license) patent license
+** to make, have made, use, offer to sell, sell, import, and otherwise transfer
+** this software, where such license applies only to those patent claims, already
+** acquired or hereafter acquired, licensable by such copyright holder or contributor
+** that are necessarily infringed by:
 **
-** (b) combination of their Contribution(s) with the work of
-** authorship to which such Contribution(s) was added by such
-** copyright holder or contributor, if, at the time the Contribution
-** is added, such addition causes such combination to be necessarily
-** infringed. The patent license shall not apply to any other
+** (a) their Contribution(s) (the licensed copyrights of copyright holders and
+** non-copyrightable additions of contributors, in source or binary form) alone;
+** or
+**
+** (b) combination of their Contribution(s) with the work of authorship to which
+** such Contribution(s) was added by such copyright holder or contributor, if,
+** at the time the Contribution is added, such addition causes such combination
+** to be necessarily infringed. The patent license shall not apply to any other
 ** combinations which include the Contribution.
 **
-** Except as expressly stated above, no rights or licenses from any
-** copyright holder or contributor is granted under this license,
-** whether expressly, by implication, estoppel or otherwise.
+** Except as expressly stated above, no rights or licenses from any copyright
+** holder or contributor is granted under this license, whether expressly, by
+** implication, estoppel or otherwise.
 **
 ** DISCLAIMER
 **
-** THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND
-** CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
-** INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
-** MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-** DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR
-** CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-** SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-** LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF
-** USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
-** AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
-** LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
-** ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
-** POSSIBILITY OF SUCH DAMAGE.
+** THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+** AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+** IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+** ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR CONTRIBUTORS BE
+** LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+** DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+** SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+** CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+** OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
+** USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 **
 ****************************************************************************/
 #include <stdlib.h>
@@ -80,6 +74,7 @@
 #define QUERY_IPV4_GETADDR_EXPRESSION "ipv4"
 #define QUERY_IPV6_GETADDR_EXPRESSION "ipv6 && global && !tentative && permanent"
 #define QUERY_IPV4_AND_IPV6_GETADDR_EXPRESSION "ipv4 || (ipv6 && global && !tentative && permanent)"
+#define VENDOR_PREFIX "X_TEST_SUITE_"
 
 static char* _assert_str;
 #define assert_str_attr_equal(o, a, e) \
@@ -185,6 +180,12 @@ void __wrap_amxp_proc_ctrl_delete(amxp_proc_ctrl_t** proc);
 int __wrap_amxp_proc_ctrl_stop(amxp_proc_ctrl_t* proc);
 int __wrap_amxp_proc_ctrl_start(amxp_proc_ctrl_t* proc, uint32_t minutes, amxc_var_t* settings);
 
+amxb_bus_ctx_t* __wrap_amxb_be_who_has(const char* object_path);
+int __wrap_amxb_get(amxb_bus_ctx_t* const bus_ctx,
+                    const char* object,
+                    int32_t depth,
+                    amxc_var_t* ret,
+                    int timeout);
 
 int __wrap_amxm_so_open(amxm_shared_object_t** so,
                         const char* shared_object_name,
@@ -382,6 +383,37 @@ int __wrap_amxp_proc_ctrl_stop(amxp_proc_ctrl_t* proc) {
     return rv;
 }
 
+amxb_bus_ctx_t* __wrap_amxb_be_who_has(UNUSED const char* object_path) {
+    return (amxb_bus_ctx_t*) 0x1;
+}
+
+int __wrap_amxb_get(UNUSED amxb_bus_ctx_t* const bus_ctx,
+                    UNUSED const char* object,
+                    UNUSED int32_t depth,
+                    amxc_var_t* ret,
+                    UNUSED int timeout) {
+    // [
+    //     {
+    //         Device.Users.Group.1. = {
+    //              Groupname = "root"
+    //         }
+    //     }
+    // ]
+    assert_non_null(ret);
+
+    amxc_var_set_type(ret, AMXC_VAR_ID_LIST);
+    amxc_var_t* path = amxc_var_add_new(ret);
+    amxc_var_set_type(path, AMXC_VAR_ID_HTABLE);
+    amxc_var_t* elem = amxc_var_add_new_key(path, "Path");
+    amxc_var_set_type(elem, AMXC_VAR_ID_HTABLE);
+    amxc_var_t* groupname = amxc_var_add_new_key(elem, "Groupname");
+    amxc_var_set(cstring_t, groupname, "testgroup");
+
+    printf("reply amxb_get with ssh group name: 'testgroup'\n");
+
+    return 0;
+}
+
 static void intf_getfirst_cb_ext(const char* intf, ssh_server_instance_t* ssh_server) {
     amxc_var_t data;
     amxc_var_init(&data);
@@ -416,6 +448,7 @@ int test_ssh_server_setup(UNUSED void** state) {
     assert_int_equal(amxo_resolver_ftab_add(&parser, "ssh_server_added", AMXO_FUNC(_ssh_server_added)), 0);
     assert_int_equal(amxo_resolver_ftab_add(&parser, "ssh_server_duration_changed", AMXO_FUNC(_ssh_server_duration_changed)), 0);
     assert_int_equal(amxo_resolver_ftab_add(&parser, "ssh_server_interface_changed", AMXO_FUNC(_ssh_server_interface_changed)), 0);
+    assert_int_equal(amxo_resolver_ftab_add(&parser, "ssh_server_ssh_group_changed", AMXO_FUNC(_ssh_server_ssh_group_changed)), 0);
     assert_int_equal(amxo_resolver_ftab_add(&parser, "ssh_server_settings_changed", AMXO_FUNC(_ssh_server_settings_changed)), 0);
     assert_int_equal(amxo_resolver_ftab_add(&parser, "close_sessions", AMXO_FUNC(_close_sessions)), 0);
 
@@ -1147,4 +1180,124 @@ void test_ssh_server_move_old_authorized_key(UNUSED void** state) {
 
     free(cmp_string1);
     free(cmp_string2);
+}
+
+void test_ssh_group_settings(UNUSED void** state) {
+    // Check parameter for group
+    // Check vendor prefix
+    amxd_object_t* server = NULL;
+    ssh_server_instance_t* ssh_server = NULL;
+
+    server = amxd_dm_findf(&dm, "SSH.Server.1.");
+    assert_non_null(server);
+
+    // Note the prefix here!
+    assert_str_attr_equal(server, VENDOR_PREFIX "GroupRestriction", "Device.Users.Group.root-group");
+
+    ssh_server = (ssh_server_instance_t*) server->priv;
+
+    assert_non_null(ssh_server->ssh_group);
+    assert_string_equal(ssh_server->ssh_group, "testgroup");
+}
+
+void test_dropbear_cmd_args(UNUSED void** state) {
+    amxd_object_t* server = NULL;
+    amxp_proc_ctrl_t* dropbear_ctrl = NULL;
+    ssh_server_instance_t* ssh_server = NULL;
+    amxc_array_it_t* cmd_it = NULL;
+
+    /**
+     * This test checks for the arguments passed to the dropbear executable.
+     * These values depend on the rest of the tests. If a default value changes,
+     * or another setting is modified (eg. Port or AllowPasswordLogin), then this
+     * test will fail.
+     *
+     * It can be queried automatically from the datamodel, but then unwanted changes
+     * to the datamodel can be unnoticeable.
+     */
+    server = amxd_dm_findf(&dm, "SSH.Server.1.");
+    assert_non_null(server);
+
+    ssh_server = (ssh_server_instance_t*) server->priv;
+    assert_non_null(ssh_server);
+
+    dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
+    assert_non_null(dropbear_ctrl);
+
+    assert_non_null(&dropbear_ctrl->cmd);
+
+    // For the command we expect for the first server:
+    // dropbear -F -E -s -w -T3 -p22 -llan -K300 -I180
+    // -F Don't fork into background
+    // -E Log to stderr rather than syslog
+    // -s Disable password logins (AllowPasswordLogin=false)
+    // -w Disallow root logins (AllowPasswordLogin=false)
+    // NO -g Disable password logins for root (AllowRootPasswordLogin=true)
+    // -T Maximum authentication tries (default 3)
+    // -p Listen on specified tcp port
+    // -l Listen on specified interface
+    // -K KeepAlive
+    // -I IdleTimeout
+    // -G User group with ssh access
+    cmd_it = amxc_array_get_first(&dropbear_ctrl->cmd);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "dropbear");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-F");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-E");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-s");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-w");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-T3");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-p22");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-llan");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-K300");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-I180");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-Gtestgroup");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_null(cmd_it);
+
+    // SECOND SERVER
+    server = amxd_dm_findf(&dm, "SSH.Server.2.");
+    assert_non_null(server);
+
+    ssh_server = (ssh_server_instance_t*) server->priv;
+    assert_non_null(ssh_server);
+
+    dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
+    assert_non_null(dropbear_ctrl);
+
+    assert_non_null(&dropbear_ctrl->cmd);
+
+    cmd_it = amxc_array_get_first(&dropbear_ctrl->cmd);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "dropbear");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-F");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-E");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-s");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-w");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-g");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-T3");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-p2223");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-llan");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-K300");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-I180");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_null(cmd_it); // No group configured
 }

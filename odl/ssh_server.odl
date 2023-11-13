@@ -61,7 +61,7 @@
     name = "ssh_server";
     storage-type = "odl";
     storage-path = "${rw_data_path}/${name}";
-    prefix_ = "";
+    prefix_ = "X_PRPL-COM_";
     odl = {
         load-dm-events = false,
         dm-load = true,
@@ -109,6 +109,7 @@ import "${name}.so" as "${name}";
 import "mod-dmext.so" as "dmext";
 
 requires "Firewall.";
+requires "Device.Users.";
 
 #include "mod_sahtrace.odl";
 

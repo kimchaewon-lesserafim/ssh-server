@@ -1,60 +1,54 @@
 /****************************************************************************
 **
-** Copyright (c) 2022 SoftAtHome
+** SPDX-License-Identifier: BSD-2-Clause-Patent
 **
-** Redistribution and use in source and binary forms, with or
-** without modification, are permitted provided that the following
-** conditions are met:
+** SPDX-FileCopyrightText: Copyright (c) 2023 SoftAtHome
 **
-** 1. Redistributions of source code must retain the above copyright
-** notice, this list of conditions and the following disclaimer.
+** Redistribution and use in source and binary forms, with or without modification,
+** are permitted provided that the following conditions are met:
 **
-** 2. Redistributions in binary form must reproduce the above
-** copyright notice, this list of conditions and the following
-** disclaimer in the documentation and/or other materials provided
-** with the distribution.
+** 1. Redistributions of source code must retain the above copyright notice,
+** this list of conditions and the following disclaimer.
 **
-** Subject to the terms and conditions of this license, each
-** copyright holder and contributor hereby grants to those receiving
-** rights under this license a perpetual, worldwide, non-exclusive,
-** no-charge, royalty-free, irrevocable (except for failure to
-** satisfy the conditions of this license) patent license to make,
-** have made, use, offer to sell, sell, import, and otherwise
-** transfer this software, where such license applies only to those
-** patent claims, already acquired or hereafter acquired, licensable
-** by such copyright holder or contributor that are necessarily
-** infringed by:
+** 2. Redistributions in binary form must reproduce the above copyright notice,
+** this list of conditions and the following disclaimer in the documentation
+** and/or other materials provided with the distribution.
 **
-** (a) their Contribution(s) (the licensed copyrights of copyright
-** holders and non-copyrightable additions of contributors, in
-** source or binary form) alone; or
+** Subject to the terms and conditions of this license, each copyright holder
+** and contributor hereby grants to those receiving rights under this license
+** a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+** (except for failure to satisfy the conditions of this license) patent license
+** to make, have made, use, offer to sell, sell, import, and otherwise transfer
+** this software, where such license applies only to those patent claims, already
+** acquired or hereafter acquired, licensable by such copyright holder or contributor
+** that are necessarily infringed by:
 **
-** (b) combination of their Contribution(s) with the work of
-** authorship to which such Contribution(s) was added by such
-** copyright holder or contributor, if, at the time the Contribution
-** is added, such addition causes such combination to be necessarily
-** infringed. The patent license shall not apply to any other
+** (a) their Contribution(s) (the licensed copyrights of copyright holders and
+** non-copyrightable additions of contributors, in source or binary form) alone;
+** or
+**
+** (b) combination of their Contribution(s) with the work of authorship to which
+** such Contribution(s) was added by such copyright holder or contributor, if,
+** at the time the Contribution is added, such addition causes such combination
+** to be necessarily infringed. The patent license shall not apply to any other
 ** combinations which include the Contribution.
 **
-** Except as expressly stated above, no rights or licenses from any
-** copyright holder or contributor is granted under this license,
-** whether expressly, by implication, estoppel or otherwise.
+** Except as expressly stated above, no rights or licenses from any copyright
+** holder or contributor is granted under this license, whether expressly, by
+** implication, estoppel or otherwise.
 **
 ** DISCLAIMER
 **
-** THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND
-** CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
-** INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
-** MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-** DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR
-** CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-** SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-** LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF
-** USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
-** AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
-** LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
-** ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
-** POSSIBILITY OF SUCH DAMAGE.
+** THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+** AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+** IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+** ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR CONTRIBUTORS BE
+** LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+** DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+** SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+** CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+** OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
+** USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 **
 ****************************************************************************/
 
@@ -249,8 +243,10 @@ int ssh_server_enable_fw_services(amxd_object_t* server) {
     char* allowed_ipv4_srcprefix = NULL;
     bool allowallipv4 = false;
     bool allowallipv6 = false;
-
+    amxc_string_t templ_str;
     ssh_server_instance_t* ssh_server = NULL;
+
+    amxc_string_init(&templ_str, 0);
     when_null(server, exit);
     ssh_server = (ssh_server_instance_t*) server->priv;
     when_null(ssh_server, exit);
@@ -261,6 +257,13 @@ int ssh_server_enable_fw_services(amxd_object_t* server) {
     allowallipv6 = amxd_object_get_value(bool, server, "AllowAllIPv6", false);
     allowallipv4 = amxd_object_get_value(bool, server, "AllowAllIPv4", false);
     ipversion = amxd_object_get_value(uint8_t, server, "IPVersion", &status);
+
+    if(intf == NULL) {
+        intf = strdup("");
+    }
+    // Interface reference does not contain a '.'
+    amxc_string_setf(&templ_str, "%s.", intf);
+
     if(status != amxd_status_ok) {
         SAH_TRACEZ_ERROR(ME, "Can not fetch ipversion from datamodel");
         ipversion = 4;
@@ -285,7 +288,7 @@ int ssh_server_enable_fw_services(amxd_object_t* server) {
             allowed_ipv4_srcprefix = strdup("");
         }
         retval = ssh_server_add_fw_service(&ssh_server->ipv4_fw_serviceid,
-                                           intf,
+                                           amxc_string_get(&templ_str, 0),
                                            port,
                                            4,
                                            allowed_ipv4_srcprefix);
@@ -298,7 +301,7 @@ int ssh_server_enable_fw_services(amxd_object_t* server) {
         }
         if(retval == 0) {
             retval = ssh_server_add_fw_service(&ssh_server->ipv6_fw_serviceid,
-                                               intf,
+                                               amxc_string_get(&templ_str, 0),
                                                port,
                                                6,
                                                allowed_ipv6_srcprefix);
@@ -308,5 +311,6 @@ exit:
     free(intf);
     free(allowed_ipv6_srcprefix);
     free(allowed_ipv4_srcprefix);
+    amxc_string_clean(&templ_str);
     return retval;
 }

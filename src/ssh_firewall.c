@@ -261,8 +261,13 @@ int ssh_server_enable_fw_services(amxd_object_t* server) {
     if(intf == NULL) {
         intf = strdup("");
     }
+
+#ifndef CONFIG_SAH_AMX_SSH_SERVER_SOP
     // Interface reference does not contain a '.'
     amxc_string_setf(&templ_str, "%s.", intf);
+#else
+    amxc_string_setf(&templ_str, "%s", intf);
+#endif
 
     if(status != amxd_status_ok) {
         SAH_TRACEZ_ERROR(ME, "Can not fetch ipversion from datamodel");

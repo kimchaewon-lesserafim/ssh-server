@@ -95,7 +95,11 @@ int ssh_server_open_netmodel_queries(ssh_server_instance_t* ssh_server,
     when_null(intf, exit);
 
     amxc_string_init(&intf_dot_str, 0);
+#ifndef CONFIG_SAH_AMX_SSH_SERVER_SOP
     amxc_string_setf(&intf_dot_str, "%s.", intf);
+#else
+    amxc_string_setf(&intf_dot_str, "%s", intf);
+#endif
     intf_p_dot = amxc_string_get(&intf_dot_str, 0);
 
     if(ssh_server->intf_getfirstquery != NULL) {

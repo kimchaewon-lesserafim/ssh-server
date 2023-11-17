@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.5.2 - 2023-11-17(15:00:10 +0000)
+
+### Other
+
+- [SSH] Have the possibility to restrict SSH access to one group only
+
 ## Release v0.5.1 - 2023-11-16(14:47:02 +0000)
 
 ### Other

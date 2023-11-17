@@ -97,6 +97,7 @@ int ssh_server_open_netmodel_queries(ssh_server_instance_t* ssh_server,
     amxc_string_init(&intf_dot_str, 0);
 #ifndef CONFIG_SAH_AMX_SSH_SERVER_SOP
     amxc_string_setf(&intf_dot_str, "%s.", intf);
+    amxc_string_replace(&intf_dot_str, "..", ".", UINT32_MAX);
 #else
     amxc_string_setf(&intf_dot_str, "%s", intf);
 #endif

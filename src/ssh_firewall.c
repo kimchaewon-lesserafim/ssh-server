@@ -265,6 +265,7 @@ int ssh_server_enable_fw_services(amxd_object_t* server) {
 #ifndef CONFIG_SAH_AMX_SSH_SERVER_SOP
     // Interface reference does not contain a '.'
     amxc_string_setf(&templ_str, "%s.", intf);
+    amxc_string_replace(&templ_str, "..", ".", UINT32_MAX);
 #else
     amxc_string_setf(&templ_str, "%s", intf);
 #endif

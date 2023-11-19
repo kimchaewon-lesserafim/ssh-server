@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.5.3 - 2023-11-19(12:22:33 +0000)
+
+### Other
+
+- [prplOs][SSH-server] Session not accounted for user with blank password (default prplOS)
+
 ## Release v0.5.2 - 2023-11-17(15:00:10 +0000)
 
 ### Other

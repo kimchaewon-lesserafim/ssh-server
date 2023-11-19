@@ -252,7 +252,7 @@ static int ssh_init(amxd_dm_t* dm, amxo_parser_t* parser) {
     amxp_timer_new(&app.timer, ssh_server_check, NULL);
 
     // To reuse the regex for successful connection
-    const char* regex_conn_ok_str = "^\\[([0-9]+)\\].*auth succeeded.*'(.*)'.*from ([a-fA-F0-9:\\.]+):([0-9]+)\n{0,1}$";
+    const char* regex_conn_ok_str = "^\\[([0-9]+)\\].*[Aa]uth succeeded.*'(.*)'.*from ([a-fA-F0-9:\\.]+):([0-9]+)\n{0,1}$";
     int retval = regcomp(&app.session_conn_ok_regex, regex_conn_ok_str, REG_EXTENDED);
     if(retval != 0) {
         SAH_TRACEZ_ERROR(ME, "Error compiling regex for session opened: %d", retval);

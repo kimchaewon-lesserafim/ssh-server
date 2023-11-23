@@ -82,7 +82,7 @@
              * 6 only ipv6 supported
              * @version 1.0
              */
-            %protected %persistent uint8 IPVersion = 4 {
+            %protected %persistent uint8 IPVersion = 0 {
                 on action validate call check_enum [ 0, 4, 6];  
             }
 

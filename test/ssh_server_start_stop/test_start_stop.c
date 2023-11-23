@@ -82,7 +82,7 @@ static char* _assert_str;
     _assert_string_equal((_assert_str), (e), __FILE__, __LINE__); \
     free(_assert_str);
 
-static uint8_t ipversion = 4;
+static uint8_t ipversion = 0;
 static amxd_dm_t dm;
 static amxo_parser_t parser;
 static const char* odl_defs = "ssh_server_test.odl";
@@ -979,7 +979,7 @@ void test_ssh_server_is_restarted_if_settings_changed(UNUSED void** state) {
     dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
     assert_true(amxp_subproc_is_running(dropbear_ctrl->proc));
     pid = dropbear_ctrl->proc->pid;
-    ipversion = 0;
+    ipversion = 4;
     amxd_trans_init(&transaction);
     amxd_trans_select_pathf(&transaction, "SSH.Server.1.");
     amxd_trans_set_value(uint32_t, &transaction, "Port", 22);
@@ -987,7 +987,7 @@ void test_ssh_server_is_restarted_if_settings_changed(UNUSED void** state) {
     amxd_trans_set_value(bool, &transaction, "AllowRootLogin", false);
     amxd_trans_set_value(bool, &transaction, "AllowPasswordLogin", false);
     amxd_trans_set_value(cstring_t, &transaction, "IPv4AllowedSourcePrefix", "0.0.0.0");
-    amxd_trans_set_value(uint8_t, &transaction, "IPVersion", 0);
+    amxd_trans_set_value(uint8_t, &transaction, "IPVersion", 4);
     assert_int_equal(amxd_trans_apply(&transaction, &dm), 0);
     amxd_trans_clean(&transaction);
 
@@ -1008,10 +1008,10 @@ void test_ssh_server_is_restarted_if_settings_changed(UNUSED void** state) {
     assert_true(amxp_subproc_is_running(dropbear_ctrl->proc));
     assert_int_not_equal(pid, dropbear_ctrl->proc->pid);
 
-    ipversion = 4;
+    ipversion = 0;
     amxd_trans_init(&transaction);
     amxd_trans_select_pathf(&transaction, "SSH.Server.1.");
-    amxd_trans_set_value(uint8_t, &transaction, "IPVersion", 4);
+    amxd_trans_set_value(uint8_t, &transaction, "IPVersion", 0);
     assert_int_equal(amxd_trans_apply(&transaction, &dm), 0);
     amxd_trans_clean(&transaction);
 

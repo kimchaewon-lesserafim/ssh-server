@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.5.4 - 2023-11-23(09:59:51 +0000)
+
+### Other
+
+- Enable IPv6 for WAN SSH
+
 ## Release v0.5.3 - 2023-11-19(12:22:33 +0000)
 
 ### Other

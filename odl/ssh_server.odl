@@ -109,7 +109,6 @@ import "${name}.so" as "${name}";
 import "mod-dmext.so" as "dmext";
 
 requires "Firewall.";
-requires "Device.Users.";
 
 #include "mod_sahtrace.odl";
 

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.5.6 - 2023-12-23(13:48:56 +0000)
+
+### Fixes
+
+- Fix 'extra_command not found' during ssh-server startup
+
 ## Release v0.5.5 - 2023-11-30(16:53:24 +0000)
 
 ### Other

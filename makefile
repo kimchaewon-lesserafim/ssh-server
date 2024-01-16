@@ -60,16 +60,19 @@ ifeq ($(CONFIG_ACCESSPOINT),y)
 endif
 ifeq ($(CONFIG_GATEWAY),y)
 	$(INSTALL) -d -m 0755 $(PKGDIR)/etc/amx/ssh_server
+	rm -f $(PKGDIR)/etc/amx/ssh_server/ssh_server_defaults.odl
 	ln -sfr $(PKGDIR)/etc/amx/ssh_server/ssh_server_defaults-gw.odl $(PKGDIR)/etc/amx/ssh_server/ssh_server_defaults.odl
 endif
 ifeq ($(CONFIG_ACCESSPOINT),y)
 ifneq ($(CONFIG_GATEWAY),y)
 	$(INSTALL) -d -m 0755 $(PKGDIR)/etc/amx/ssh_server
+	rm -f $(PKGDIR)/etc/amx/ssh_server/ssh_server_defaults.odl
 	ln -sfr $(PKGDIR)/etc/amx/ssh_server/ssh_server_defaults-ap.odl $(PKGDIR)/etc/amx/ssh_server/ssh_server_defaults.odl
 endif
 endif
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/object/ssh-server.so $(PKGDIR)/usr/lib/amx/ssh_server/ssh_server.so
 	$(INSTALL) -d -m 0755 $(PKGDIR)$(BINDIR)
+	rm -f $(PKGDIR)$(BINDIR)/ssh_server
 	ln -sfr $(PKGDIR)$(BINDIR)/amxrt $(PKGDIR)$(BINDIR)/ssh_server
 	$(INSTALL) -D -p -m 0755 scripts/ssh-server.sh $(PKGDIR)$(INITDIR)/$(COMPONENT)
 	cd $(PKGDIR) && $(TAR) -czvf ../$(COMPONENT)-$(VERSION).tar.gz .

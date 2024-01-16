@@ -243,6 +243,8 @@ int ssh_server_enable_fw_services(amxd_object_t* server) {
     char* allowed_ipv4_srcprefix = NULL;
     bool allowallipv4 = false;
     bool allowallipv6 = false;
+    bool emptyIpv6 = false;
+    bool emptyIpv4 = false;
     amxc_string_t templ_str;
     ssh_server_instance_t* ssh_server = NULL;
 
@@ -274,18 +276,31 @@ int ssh_server_enable_fw_services(amxd_object_t* server) {
         SAH_TRACEZ_ERROR(ME, "Can not fetch ipversion from datamodel");
         ipversion = 4;
     }
-    if((ipversion == 0) || (ipversion == 4)) {
-        if((!allowallipv4) && (!allowed_ipv4_srcprefix || !*allowed_ipv4_srcprefix)) {
-            SAH_TRACEZ_ERROR(ME, "Empty IPv4prefix not allowed");
-            goto exit;
-        }
+
+    if((!allowallipv4) && (!allowed_ipv4_srcprefix || !*allowed_ipv4_srcprefix)) {
+        emptyIpv4 = true;
     }
-    if((ipversion == 0) || (ipversion == 6)) {
-        if((!allowallipv6) && (!allowed_ipv6_srcprefix || !*allowed_ipv6_srcprefix)) {
-            SAH_TRACEZ_ERROR(ME, "Empty IPv6prefix not allowed");
-            goto exit;
-        }
+
+    if((!allowallipv6) && (!allowed_ipv6_srcprefix || !*allowed_ipv6_srcprefix)) {
+        emptyIpv6 = true;
     }
+
+    if((ipversion == 4) && (emptyIpv4)) {
+        SAH_TRACEZ_ERROR(ME, "Empty IPv4prefix in ipv4 only mode not allowed");
+        ssh_server_update_internal_state(server, (void*) "Error");
+        goto exit;
+    }
+    if((ipversion == 6) && (emptyIpv6)) {
+        SAH_TRACEZ_ERROR(ME, "Empty IPv6prefix in ipv6 only mode not allowed");
+        ssh_server_update_internal_state(server, (void*) "Error");
+        goto exit;
+    }
+    if((ipversion == 0) && (emptyIpv4) && (emptyIpv6)) {
+        SAH_TRACEZ_ERROR(ME, "Empty IPv4prefix and IPv6prefix not allowed");
+        ssh_server_update_internal_state(server, (void*) "Error");
+        goto exit;
+    }
+
     retval = 0;
     if((ipversion == 0) || (ipversion == 4)) {
         if(allowallipv4) {
@@ -305,13 +320,11 @@ int ssh_server_enable_fw_services(amxd_object_t* server) {
             free(allowed_ipv6_srcprefix);
             allowed_ipv6_srcprefix = strdup("");
         }
-        if(retval == 0) {
-            retval = ssh_server_add_fw_service(&ssh_server->ipv6_fw_serviceid,
-                                               amxc_string_get(&templ_str, 0),
-                                               port,
-                                               6,
-                                               allowed_ipv6_srcprefix);
-        }
+        retval = ssh_server_add_fw_service(&ssh_server->ipv6_fw_serviceid,
+                                           amxc_string_get(&templ_str, 0),
+                                           port,
+                                           6,
+                                           allowed_ipv6_srcprefix);
     }
 exit:
     free(intf);

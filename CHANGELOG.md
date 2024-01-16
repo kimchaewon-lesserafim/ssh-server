@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.5.7 - 2024-01-16(11:29:21 +0000)
+
+### Other
+
+- [ssh-server] ssh-server stopping when not both IPV4 and IPV6 configured when IPVersion=0
+
 ## Release v0.5.6 - 2023-12-23(13:48:56 +0000)
 
 ### Fixes

@@ -28,7 +28,7 @@ case $1 in
         process_stop_shutdown ${name} 5
         ;;
     debuginfo)
-        echo "debuginfo for SSH server"
+        ubus-cli "SSH.?"
         ;;
     restart)
         $0 stop

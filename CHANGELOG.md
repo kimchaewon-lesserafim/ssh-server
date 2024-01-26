@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.5.9 - 2024-01-26(14:07:44 +0000)
+
+### Other
+
+- [ssh-server][ssh-client] debuginfo option not implemented in init script
+
 ## Release v0.5.8 - 2024-01-22(09:07:13 +0000)
 
 ### Fixes

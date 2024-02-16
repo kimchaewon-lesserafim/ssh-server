@@ -79,6 +79,7 @@
 
     // main files
     definition_file = "${name}_definition.odl";
+    defaults-gw_file = "${name}_defaults-gw.odl";
 
     system-signals = [ 17 ]; // enable SIGCHILD
 
@@ -119,6 +120,7 @@ requires "Firewall.";
 #include "mod_sahtrace.odl";
 
 include "${definition_file}";
+include "${defaults-gw_file}";
 
 %define {
     entry-point ssh_server.ssh_server_main;

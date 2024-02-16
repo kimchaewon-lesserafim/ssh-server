@@ -19,7 +19,7 @@
                 parameter Interface = "Device.IP.Interface.2.";
                 parameter Port = 22;
                 parameter AllowPasswordLogin = true;
-                parameter ${prefix_}GroupRestriction = "ssh_wan";
+                parameter '${prefix_}GroupRestriction' = "ssh_wan";
             }
         }
     }

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.5.10 - 2024-02-19(07:47:45 +0000)
+
+### Other
+
+- [SAFRAN_PRPL] [SSH] WAN SSH Enable Parameter is not upgrade persistent
+
 ## Release v0.5.9 - 2024-01-26(14:07:44 +0000)
 
 ### Other

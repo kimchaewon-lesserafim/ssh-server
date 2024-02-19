@@ -9,7 +9,10 @@
          * Enables or disables the SSH Service.
          * @version 1.0
          */
-        %persistent bool Enable = true;
+        %persistent bool Enable {
+            userflags %upc;
+            default true;
+        }
 
         /**
          * The status of the SSH Service.

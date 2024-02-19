@@ -103,6 +103,12 @@
     ssh-server = {
         auto-restart = true
     };
+
+    pcm_svc_config = {
+       	"Objects" = "SSH",
+        "BackupFiles" = "ssh-server"
+    };
+
 }
 
 import "${name}.so" as "${name}";

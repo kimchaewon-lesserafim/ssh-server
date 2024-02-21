@@ -79,7 +79,6 @@
 
     // main files
     definition_file = "${name}_definition.odl";
-    defaults-gw_file = "${name}_defaults-gw.odl";
 
     system-signals = [ 17 ]; // enable SIGCHILD
 
@@ -106,8 +105,7 @@
     };
 
     pcm_svc_config = {
-       	"Objects" = "SSH",
-        "BackupFiles" = "ssh-server"
+       	"Objects" = "SSH"
     };
 
 }
@@ -118,9 +116,8 @@ import "mod-dmext.so" as "dmext";
 requires "Firewall.";
 
 #include "mod_sahtrace.odl";
-
+#include "mod_pcm_svc.odl";
 include "${definition_file}";
-include "${defaults-gw_file}";
 
 %define {
     entry-point ssh_server.ssh_server_main;

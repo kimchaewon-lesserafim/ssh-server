@@ -1,7 +1,3 @@
-%config {
-    prefix_ = "X_PRPL-COM_";
-}
-
 %populate {
     object SSH {
         object Server {
@@ -23,7 +19,7 @@
                 parameter Interface = "Device.IP.Interface.2.";
                 parameter Port = 22;
                 parameter AllowPasswordLogin = true;
-                parameter '${prefix_}GroupRestriction' = "ssh_wan";
+                parameter '${prefix_}GroupRestriction' = "Device.Users.Group.ssh_wan-group.";
             }
         }
     }

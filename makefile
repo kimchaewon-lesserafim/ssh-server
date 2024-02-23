@@ -83,14 +83,7 @@ changelog:
 	$(call create_changelog)
 
 doc:
-	$(eval ODLFILES += odl/ssh_server.odl)
 	$(eval ODLFILES += odl/ssh_server_definition.odl)
-ifeq ($(CONFIG_GATEWAY),y)
-	$(eval ODLFILES += odl/ssh_server_defaults-gw.odl)
-endif
-ifeq ($(CONFIG_ACCESSPOINT),y)
-	$(eval ODLFILES += odl/ssh_server_defaults-ap.odl)
-endif
 
 	mkdir -p output/xml
 	mkdir -p output/html

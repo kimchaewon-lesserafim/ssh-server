@@ -68,7 +68,7 @@
         dm-save = true,
         dm-save-on-changed = true,
         dm-save-delay = 1000,
-        dm-defaults = "ssh_server_defaults.odl",
+        dm-defaults = "defaults.d/",
         directory = "${storage-path}/odl"
     };
 

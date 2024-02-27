@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.5.15 - 2024-02-27(22:28:48 +0000)
+
+### Other
+
+- - Add defaults config directory in  ssh-server plugin
+
 ## Release v0.5.14 - 2024-02-26(09:45:39 +0000)
 
 ### Other

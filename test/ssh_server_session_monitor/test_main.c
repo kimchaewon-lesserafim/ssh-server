@@ -62,8 +62,10 @@
 int main(void) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(test_ssh_monitors_session),
+        cmocka_unit_test(test_ssh_monitors_failed_attempt),
         cmocka_unit_test(test_ssh_monitors_stress_test),
         cmocka_unit_test(test_regex_parsing_start_of_dropbear_session),
+        cmocka_unit_test(test_regex_parsing_failed_attempt),
         cmocka_unit_test(test_regex_parsing_end_of_dropbear_session),
     };
     return cmocka_run_group_tests(tests, test_ssh_server_setup, test_ssh_server_teardown);

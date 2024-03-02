@@ -67,11 +67,14 @@ extern "C"
 #include <netmodel/client.h>
 #include <netmodel/common_api.h>
 
+#define MAX_FAILED_ATTEMPTS 10
+
 // common helper functions
 amxd_dm_t * PRIVATE ssh_server_get_dm(void);
 amxc_var_t* PRIVATE ssh_server_get_config(void);
 regex_t* PRIVATE ssh_server_get_session_ok_regex(void);
 regex_t* PRIVATE ssh_server_get_session_end_regex(void);
+regex_t* PRIVATE ssh_server_get_failed_attempt_regex(void);
 amxo_parser_t* PRIVATE ssh_server_get_parser(void);
 const char* PRIVATE ssh_server_get_vendor_prefix(void);
 void PRIVATE ssh_server_start_monitor(void);

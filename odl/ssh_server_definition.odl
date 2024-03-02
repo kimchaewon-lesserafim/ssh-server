@@ -273,6 +273,53 @@
 
                 void Delete();
             }
+
+            /**
+             * Attempts table
+             * SSH failed attempts list.
+             * @version 10.1
+             */
+            %persistent object '${prefix_}FailedAttempt'[] {
+                counted with '${prefix_}FailedAttemptNumberOfEntries';
+
+                /**
+                 * A non-volatile unique key used to reference this instance.
+                 * @version 10.1
+                 */
+                %persistent %unique %key string Alias;
+
+                /**
+                 * The Path Name of a row in the Users.User table.
+                 * The user to whom the session belongs to.
+                 * @version 10.1
+                 */
+                %persistent %read-only string User;
+
+                /**
+                 * The IP address of the remote SSH client.
+                 * @version 10.1
+                 */
+                %persistent %read-only string IPAddress;
+
+                /**
+                 * The Port of the remote SSH client.
+                 * @version 10.1
+                 */
+                %persistent %read-only uint32 Port;
+
+                /**
+                 * Current PID of the session 
+                 * @version 10.1
+                 */
+                %persistent %read-only %protected uint32 PID = 0;
+
+                /*
+                * Timestamp of last failed attempt.
+                *
+                * @version 10.1
+                */
+                %persistent %read-only datetime Time;
+            }
         }
         /**
         * AuthorizedKey table

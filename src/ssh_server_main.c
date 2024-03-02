@@ -79,6 +79,7 @@ typedef struct _ssh_server {
     amxm_shared_object_t* so;
     regex_t session_conn_ok_regex;
     regex_t session_conn_end_regex;
+    regex_t failed_attempt_regex;
 } ssh_server_t;
 
 static ssh_server_t app;
@@ -185,6 +186,10 @@ regex_t* ssh_server_get_session_end_regex(void) {
     return &app.session_conn_end_regex;
 }
 
+regex_t* ssh_server_get_failed_attempt_regex(void) {
+    return &app.failed_attempt_regex;
+}
+
 amxo_parser_t* ssh_server_get_parser(void) {
     return app.parser;
 }
@@ -263,6 +268,12 @@ static int ssh_init(amxd_dm_t* dm, amxo_parser_t* parser) {
     if(retval != 0) {
         SAH_TRACEZ_ERROR(ME, "Error compiling regex for session closed: %d", retval);
     }
+    // To reuse the regex for failed connectio attempt
+    const char* regex_failed_attempt_str = "^\\[([0-9]+)\\].*[Bb]ad password attempt.*'(.*)'.*from ([a-fA-F0-9:\\.]+):([0-9]+)\n{0,1}$";
+    retval = regcomp(&app.failed_attempt_regex, regex_failed_attempt_str, REG_EXTENDED);
+    if(retval != 0) {
+        SAH_TRACEZ_ERROR(ME, "Error compiling regex for failed attempt: %d", retval);
+    }
 
     return 0;
 }
@@ -276,6 +287,7 @@ static int ssh_clean(UNUSED amxd_dm_t* dm, UNUSED amxo_parser_t* parser) {
     app.parser = NULL;
     regfree(&app.session_conn_ok_regex);
     regfree(&app.session_conn_end_regex);
+    regfree(&app.failed_attempt_regex);
 
     return 0;
 }

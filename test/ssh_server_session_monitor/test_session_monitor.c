@@ -178,6 +178,13 @@ int __wrap_amxp_proc_ctrl_stop(amxp_proc_ctrl_t* proc);
 int __wrap_amxp_proc_ctrl_start(amxp_proc_ctrl_t* proc, uint32_t minutes, amxc_var_t* settings);
 int __wrap_amxp_proc_ctrl_get_child_pids(amxp_proc_ctrl_t* proc);
 
+const char* __wrap_ssh_server_get_vendor_prefix();
+
+const char* __wrap_ssh_server_get_vendor_prefix() {
+    char* ret = "";
+    return ret;
+}
+
 int __wrap_amxm_so_open(amxm_shared_object_t** so,
                         const char* shared_object_name,
                         UNUSED const char* const path_to_so) {
@@ -355,6 +362,21 @@ static void session_start(ssh_server_instance_t* ssh_server, const char* user, c
     trigger_session_handler(ssh_server);
 }
 
+static void session_failed(ssh_server_instance_t* ssh_server, const char* user, const char* ip, uint32_t port, uint32_t pid) {
+
+    amxc_string_t failed_output;
+    amxc_string_init(&failed_output, 0);
+    amxc_string_setf(&failed_output, "[%d] Mar 08 13:47:24 Bad password attempt for '%s' from %s:%d\n", pid, user, ip, port);
+    char* dump = amxc_string_take_buffer(&failed_output);
+    dropbear_write_log(dump);
+    free(dump);
+    amxc_string_clean(&failed_output);
+
+    amxc_var_add(uint32_t, &ssh_server->proc_ctrl->child_proc_pids, pid);
+
+    trigger_session_handler(ssh_server);
+}
+
 static void session_stop(ssh_server_instance_t* ssh_server, const char* user, const char* ip, uint32_t port, uint32_t pid) {
 
     amxc_string_t stop_output;
@@ -443,6 +465,7 @@ void test_ssh_monitors_session(UNUSED void** state) {
     handle_events();
 
     amxd_object_t* sessions_obj = amxd_object_get_child(server, "Session");
+    assert_non_null(sessions_obj);
     int nbsessions = 0;
     amxd_object_t* session1;
     amxd_object_t* session2;
@@ -509,6 +532,122 @@ void test_ssh_monitors_session(UNUSED void** state) {
 
     assert_int_equal(nbsessions, 1);
     assert_int_equal(amxd_object_get_value(uint32_t, server, "SessionNumberOfEntries", NULL), 1);
+
+    read_sigalrm();
+    amxp_timers_calculate();
+    amxp_timers_check();
+}
+
+void test_ssh_monitors_failed_attempt(UNUSED void** state) {
+    amxd_object_t* server = NULL;
+    char* status = NULL;
+    amxc_var_t params;
+    amxc_var_t params_server;
+
+    will_return_always(__wrap_amxp_proc_ctrl_start, 0);
+    amxp_sigmngr_trigger_signal(&dm.sigmngr, "app:start", NULL);
+    server = amxd_dm_findf(&dm, "SSH.Server.1.");
+    assert_non_null(server);
+
+    amxc_var_init(&params_server);
+    amxd_object_get_params(server, &params_server, amxd_dm_access_protected);
+    amxc_var_dump(&params_server, STDOUT_FILENO);
+    amxc_var_clean(&params_server);
+
+    assert_true(amxd_object_get_value(bool, server, "Enable", NULL));
+    status = amxd_object_get_value(cstring_t, server, "State", NULL);
+
+    assert_string_equal(status, "Enabled");
+    free(status);
+
+    ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) server->priv;
+    intf_getfirst_cb_ext("lan", ssh_server);
+    handle_events();
+    status = amxd_object_get_value(cstring_t, server, "State", NULL);
+    assert_string_equal(status, "Running");
+    free(status);
+
+    print_message("wait sig alrm");
+    read_sigalrm();
+    amxp_timers_calculate();
+    amxp_timers_check();
+
+    session_start(ssh_server, "user", "192.168.1.100", 6666, 1111);
+    session_failed(ssh_server, "user", "192.168.1.100", 6666, 1111);
+    session_failed(ssh_server, "user", "192.168.1.100", 6666, 1111);
+    handle_events();
+
+    amxd_object_t* FailedAttempt_obj = amxd_object_get_child(server, "FailedAttempt");
+
+    amxc_var_init(&params);
+    amxd_object_get_params(FailedAttempt_obj, &params, amxd_dm_access_protected);
+    amxc_var_dump(&params, STDOUT_FILENO);
+    amxc_var_clean(&params);
+
+    assert_non_null(FailedAttempt_obj);
+
+    int nbFailedAttempt = 0;
+    amxd_object_t* failedAttempt;
+    amxd_object_t* failedAttempt2;
+
+    amxd_object_for_each(instance, child_it, FailedAttempt_obj) {
+        amxd_object_t* instance_obj = amxc_llist_it_get_data(child_it, amxd_object_t, it);
+        const uint32_t pid = amxd_object_get_value(uint32_t, instance_obj, "PID", NULL);
+        printf("PID = %d\n", pid);
+
+        if(nbFailedAttempt == 0) {
+            failedAttempt = instance_obj;
+        } else if(nbFailedAttempt == 1) {
+            failedAttempt2 = instance_obj;
+        }
+
+        nbFailedAttempt++;
+    }
+
+    assert_int_equal(nbFailedAttempt, 2);
+
+    // Failed Attempt 1
+    assert_non_null(failedAttempt);
+    uint32_t dat = amxd_object_get_value(uint32_t, failedAttempt, "PID", NULL);
+    assert_int_equal(dat, 1111);
+
+    dat = amxd_object_get_value(uint32_t, failedAttempt, "Port", NULL);
+    assert_int_equal(dat, 6666);
+
+    char* str = amxd_object_get_value(cstring_t, failedAttempt, "User", NULL);
+    assert_string_equal(str, "user");
+    free(str);
+    str = amxd_object_get_value(cstring_t, failedAttempt, "IPAddress", NULL);
+    assert_string_equal(str, "192.168.1.100");
+    free(str);
+
+    // Failed Attempt 2
+    assert_non_null(failedAttempt2);
+    dat = amxd_object_get_value(uint32_t, failedAttempt2, "PID", NULL);
+    assert_int_equal(dat, 1111);
+
+    dat = amxd_object_get_value(uint32_t, failedAttempt2, "Port", NULL);
+    assert_int_equal(dat, 6666);
+
+    str = amxd_object_get_value(cstring_t, failedAttempt2, "User", NULL);
+    assert_string_equal(str, "user");
+    free(str);
+    str = amxd_object_get_value(cstring_t, failedAttempt2, "IPAddress", NULL);
+    assert_string_equal(str, "192.168.1.100");
+    free(str);
+
+    assert_int_equal(amxd_object_get_value(uint32_t, server, "FailedAttemptNumberOfEntries", NULL), 2);
+
+    // test rotation
+    for(int i = 0; i < 12; i++) {
+        session_failed(ssh_server, "user", "192.168.1.100", 6666, 1111);
+    }
+
+    assert_int_equal(amxd_object_get_value(uint32_t, server, "FailedAttemptNumberOfEntries", NULL), MAX_FAILED_ATTEMPTS);
+
+    failedAttempt = NULL;
+    session_stop(ssh_server, "user", "192.168.1.100", 6666, 1111);
+    handle_events();
 
     read_sigalrm();
     amxp_timers_calculate();
@@ -614,6 +753,48 @@ void test_regex_parsing_start_of_dropbear_session(UNUSED void** state) {
     assert_int_equal(ret, REG_NOMATCH);
 
     regex_no_match_non_start_end_lines(session_conn_ok_regex, nmatch);
+}
+
+void test_regex_parsing_failed_attempt(UNUSED void** state) {
+    int ret;
+    char* line;
+    char* pid_str;
+    char* user;
+    int nmatch = 3;
+    regmatch_t pmatch[nmatch];
+    regex_t* session_failed_attempt_regex = ssh_server_get_failed_attempt_regex();
+
+    // The following regex also extracts port and ip for 2022
+    // "^\\[([0-9]+)\\].*[Bb]ad password attempt.*'(.*)'.*from ([a-fA-F0-9:\\.]+):([0-9]+)\n{0,1}$";
+
+    // End of session for 2019
+    line = "[14455] Jan 31 05:02:18 Bad password attempt for 'sherlock' from 192.168.1.100:34796";
+    ret = regexec(session_failed_attempt_regex, line, nmatch, pmatch, 0);
+    assert_int_not_equal(ret, REG_NOMATCH);
+
+    line = "[693578] Apr 27 11:08:26 Bad password attempt for 'holmes' from 192.168.255.255:74839";
+    ret = regexec(session_failed_attempt_regex, line, nmatch, pmatch, 0);
+    assert_int_not_equal(ret, REG_NOMATCH);
+
+    // Check group
+    pid_str = strndup(line + pmatch[1].rm_so,
+                      pmatch[1].rm_eo - pmatch[1].rm_so);
+    user = strndup(line + pmatch[2].rm_so,
+                   pmatch[2].rm_eo - pmatch[2].rm_so);
+    assert_string_equal(pid_str, "693578");
+    assert_string_equal(user, "holmes");
+    free(pid_str);
+    free(user);
+
+    // SHOULD NOT MATCH:
+    line = "[5637] Apr 27 11:14:11 Password auth succeeded for 'root' from 192.168.1.100:45750";
+    ret = regexec(session_failed_attempt_regex, line, nmatch, pmatch, 0);
+    assert_int_equal(ret, REG_NOMATCH);
+
+    // Begin of session for dropbear 2019
+    line = "[878564] Apr 27 12:33:44 Pubkey auth succeeded for 'user' with key sha1!! c3:91:d3:3f:e9:74:18:ee:ed:f4:b1:43:c7:f0:02:e4:5e:9b:41:86 from 127.0.0.1:50846";
+    ret = regexec(session_failed_attempt_regex, line, nmatch, pmatch, 0);
+    assert_int_equal(ret, REG_NOMATCH);
 }
 
 void test_regex_parsing_end_of_dropbear_session(UNUSED void** state) {

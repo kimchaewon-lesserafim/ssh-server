@@ -15,7 +15,8 @@ MOCK_WRAP = amxp_proc_ctrl_new \
             netmodel_initialize \
             netmodel_cleanup \
             netmodel_openQuery_getFirstParameter \
-            netmodel_closeQuery
+            netmodel_closeQuery \
+            ssh_server_get_vendor_prefix
              
 
 LDFLAGS += -g $(addprefix $(WRAP_FUNC),$(MOCK_WRAP))

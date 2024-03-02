@@ -556,6 +556,178 @@ static bool ssh_server_dropbear_parse_session_end(const char* output, ssh_server
     return true;
 }
 
+static void ssh_server_create_attempt_entry(amxd_object_t* attempts_obj,
+                                            uint32_t pid,
+                                            const char* user,
+                                            const char* ipaddr,
+                                            uint32_t port) {
+    when_null(attempts_obj, exit);
+    when_null(user, exit);
+    when_null(ipaddr, exit);
+
+    // Insert into dm
+    amxc_ts_t ts;
+    amxd_trans_t transaction;
+    int retval = 0;
+
+    amxc_ts_now(&ts);
+    amxd_trans_init(&transaction);
+    amxd_trans_set_attr(&transaction, amxd_tattr_change_ro, true);
+    amxd_trans_select_object(&transaction, attempts_obj);
+
+    amxd_trans_add_inst(&transaction, 0, NULL);
+    amxd_trans_set_value(cstring_t, &transaction, "User", user);
+    amxd_trans_set_value(cstring_t, &transaction, "IPAddress", ipaddr);
+    amxd_trans_set_value(uint32_t, &transaction, "Port", port);
+    amxd_trans_set_value(uint32_t, &transaction, "PID", pid);
+    amxd_trans_set_value(amxc_ts_t, &transaction, "Time", &ts);
+
+    retval = amxd_trans_apply(&transaction, ssh_server_get_dm());
+
+    if(retval != amxd_status_ok) {
+        SAH_TRACEZ_ERROR(ME, "Creation of Session instance failed: %d", retval);
+    }
+    amxd_trans_clean(&transaction);
+
+exit:
+    return;
+}
+
+static void ssh_server_remove_oldest_failed_entry(amxd_object_t* attempts_obj) {
+    when_null(attempts_obj, exit);
+    amxd_trans_t transaction;
+    int retval = 0;
+    amxc_ts_t* oldest_time = NULL;
+    bool first = true;
+    amxd_object_t* instance_obj = NULL;
+    amxd_object_for_each(instance, it, attempts_obj) {
+        amxd_object_t* instance = amxc_container_of(it, amxd_object_t, it);
+        if(first) {
+            first = false;
+            instance_obj = amxc_container_of(it, amxd_object_t, it);
+            oldest_time = amxd_object_get_value(amxc_ts_t, instance, "Time", NULL);
+        } else {
+            amxc_ts_t* time_ts = amxd_object_get_value(amxc_ts_t, instance, "Time", NULL);
+            if(amxc_ts_compare(time_ts, oldest_time) == -1) {
+                free(oldest_time);
+                instance_obj = amxc_container_of(it, amxd_object_t, it);
+                oldest_time = amxd_object_get_value(amxc_ts_t, instance, "Time", NULL);
+            }
+            free(time_ts);
+        }
+    }
+    free(oldest_time);
+
+    // Gives null pointer when multiple instances are found
+    when_null(instance_obj, exit);
+
+    amxd_trans_init(&transaction);
+    amxd_trans_set_attr(&transaction, amxd_tattr_change_ro, true);
+    amxd_trans_select_object(&transaction, attempts_obj);
+
+    amxd_trans_del_inst(&transaction, amxd_object_get_index(instance_obj), NULL);
+
+    retval = amxd_trans_apply(&transaction, ssh_server_get_dm());
+
+    if(retval != amxd_status_ok) {
+        SAH_TRACEZ_ERROR(ME, "Deletion of Session instance failed: %d", retval);
+    }
+    amxd_trans_clean(&transaction);
+
+    retval = 1;
+exit:
+    if(retval == 0) {
+        SAH_TRACEZ_ERROR(ME, "Could not find attempt to remove");
+    }
+    return;
+}
+
+static bool ssh_server_dropbear_parse_failed_attempt(const char* output, ssh_server_instance_t* ssh_server) {
+    char* pid_str = NULL;
+    char* user = NULL;
+    char* ipaddr = NULL;
+    char* port_str = NULL;
+    uint32_t failedAttempts;
+    uint32_t port;
+    uint32_t pid;
+    int nmatch = 5; // pid, user, ipaddr, port
+    bool ret = false;
+    regmatch_t pmatch[nmatch];
+    amxc_var_t cast_uint;
+    amxc_string_t templ_str;
+
+    amxc_string_init(&templ_str, 0);
+    amxc_string_setf(&templ_str, "%sFailedAttempt", ssh_server_get_vendor_prefix());
+
+    amxd_object_t* attempts_obj = amxd_object_get_child(ssh_server->object, amxc_string_get(&templ_str, 0));
+
+    amxc_string_clean(&templ_str);
+
+    if((regexec(ssh_server_get_failed_attempt_regex(), output, nmatch, pmatch, 0) == REG_NOMATCH) || (NULL == attempts_obj)) {
+        goto exit;
+    }
+
+    if((pmatch[1].rm_so == -1) || (pmatch[1].rm_eo == -1) ||
+       (pmatch[2].rm_so == -1) || (pmatch[2].rm_eo == -1) ||
+       (pmatch[3].rm_so == -1) || (pmatch[3].rm_eo == -1) ||
+       (pmatch[4].rm_so == -1) || (pmatch[4].rm_eo == -1)) {
+        goto exit;
+    }
+
+    pid_str = strndup(output + pmatch[1].rm_so, pmatch[1].rm_eo - pmatch[1].rm_so);
+    user = strndup(output + pmatch[2].rm_so, pmatch[2].rm_eo - pmatch[2].rm_so);
+    ipaddr = strndup(output + pmatch[3].rm_so, pmatch[3].rm_eo - pmatch[3].rm_so);
+    port_str = strndup(output + pmatch[4].rm_so, pmatch[4].rm_eo - pmatch[4].rm_so);
+
+    if((pid_str == NULL) ||
+       (user == NULL) ||
+       (ipaddr == NULL) ||
+       (port_str == NULL)) {
+        goto exit;
+    }
+
+    SAH_TRACEZ_INFO(ME, "Parsed PID='%s', User='%s', IPAddress='%s', and Port='%s'",
+                    pid_str, user, ipaddr, port_str);
+
+    // Convert str to integers
+    amxc_var_init(&cast_uint);
+    amxc_var_set(cstring_t, &cast_uint, pid_str);
+    pid = GET_UINT32(&cast_uint, NULL);
+    amxc_var_set(cstring_t, &cast_uint, port_str);
+    port = GET_UINT32(&cast_uint, NULL);
+    amxc_var_clean(&cast_uint);
+
+    amxc_string_init(&templ_str, 0);
+    amxc_string_setf(&templ_str, "%sFailedAttemptNumberOfEntries", ssh_server_get_vendor_prefix());
+    failedAttempts = amxd_object_get_value(uint32_t, ssh_server->object, amxc_string_get(&templ_str, 0), NULL);
+
+    if(failedAttempts == MAX_FAILED_ATTEMPTS) {
+        ssh_server_remove_oldest_failed_entry(attempts_obj);
+    }
+
+    amxc_string_clean(&templ_str);
+
+    ssh_server_create_attempt_entry(attempts_obj, pid, user, ipaddr, port);
+
+    ret = true;
+
+exit:
+    if(pid_str) {
+        free(pid_str);
+    }
+    if(user) {
+        free(user);
+    }
+    if(ipaddr) {
+        free(ipaddr);
+    }
+    if(port_str) {
+        free(port_str);
+    }
+
+    return ret;
+}
+
 void PRIVATE ssh_server_read_subproc(int fd, void* priv) {
     SAH_TRACEZ_INFO(ME, "ssh_server_read_subproc");
     char* line = NULL;
@@ -574,7 +746,8 @@ void PRIVATE ssh_server_read_subproc(int fd, void* priv) {
         SAH_TRACEZ_INFO(ME, "Dropbear stderr with length %zu:%s", read, line);
 
         if(!ssh_server_dropbear_parse_session_start(line, ssh_server) &&
-           !ssh_server_dropbear_parse_session_end(line, ssh_server)) {
+           !ssh_server_dropbear_parse_session_end(line, ssh_server) &&
+           !ssh_server_dropbear_parse_failed_attempt(line, ssh_server)) {
             SAH_TRACEZ_INFO(ME, "Dropbear output did not match with regex");
         }
     }

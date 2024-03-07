@@ -320,6 +320,37 @@
                 */
                 %persistent %read-only datetime Time;
             }
+
+            /**
+             * Stats table
+             * SSH statistics list.
+             * @version 10.1
+             */
+            %persistent object '${prefix_}Stats' {
+                /**
+                 * The number of failed attempts since upgrade or firstboot.
+                 * @version 10.1
+                 */
+                %persistent %read-only uint32 NumberOfFailedAttempts = 0;
+
+                /**
+                 * The number of failed attempts since Activation of the SSH Server instance. 
+                 * @version 10.1
+                 */
+                %persistent %read-only uint32 NumberOfFailedAttemptsSinceActivation = 0;
+
+                /**
+                 * The number of successfull attempts since upgrade or firstboot.
+                 * @version 10.1
+                 */
+                %persistent %read-only uint32 NumberOfSuccessAttempts = 0;
+
+                /**
+                 * The number of successfullAttempts since Activation of the SSH Server instance. 
+                 * @version 10.1
+                 */
+                %persistent %read-only uint32 NumberOfSuccessAttemptsSinceActivation = 0;
+            }
         }
         /**
         * AuthorizedKey table

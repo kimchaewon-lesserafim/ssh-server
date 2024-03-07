@@ -464,6 +464,11 @@ void test_ssh_monitors_session(UNUSED void** state) {
     session_start(ssh_server, "dre", "fd35:2e30:4632:0:e6c6:7348:3946:257f", 6667, 1112);
     handle_events();
 
+    amxd_object_t* stats_obj = amxd_object_get_child(server, "Stats");
+    const uint32_t successCounter = amxd_object_get_value(uint32_t, stats_obj, "NumberOfSuccessAttempts", NULL);
+    assert_non_null(stats_obj);
+    assert_int_equal(successCounter, 2);
+
     amxd_object_t* sessions_obj = amxd_object_get_child(server, "Session");
     assert_non_null(sessions_obj);
     int nbsessions = 0;
@@ -578,13 +583,18 @@ void test_ssh_monitors_failed_attempt(UNUSED void** state) {
     handle_events();
 
     amxd_object_t* FailedAttempt_obj = amxd_object_get_child(server, "FailedAttempt");
+    amxd_object_t* stats_obj = amxd_object_get_child(server, "Stats");
+    const uint32_t failCounter = amxd_object_get_value(uint32_t, stats_obj, "NumberOfFailedAttempts", NULL);
+
+    assert_non_null(FailedAttempt_obj);
+    assert_non_null(stats_obj);
+
+    assert_int_equal(failCounter, 2);
 
     amxc_var_init(&params);
     amxd_object_get_params(FailedAttempt_obj, &params, amxd_dm_access_protected);
     amxc_var_dump(&params, STDOUT_FILENO);
     amxc_var_clean(&params);
-
-    assert_non_null(FailedAttempt_obj);
 
     int nbFailedAttempt = 0;
     amxd_object_t* failedAttempt;

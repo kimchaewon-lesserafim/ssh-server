@@ -178,6 +178,61 @@ exit:
     return retval;
 }
 
+static int ssh_server_inc_stat(amxd_object_t* server, bool success) {
+    amxd_object_t* statsObj = amxd_object_get_child(server, "Stats");
+    amxd_trans_t transaction;
+    int retval = 0;
+
+    amxd_trans_init(&transaction);
+
+    when_null(server, exit);
+
+    amxd_trans_set_attr(&transaction, amxd_tattr_change_ro, true);
+    amxd_trans_select_object(&transaction, statsObj);
+
+    if(success) {
+        uint32_t counter = amxd_object_get_uint32_t(statsObj, "NumberOfSuccessAttempts", NULL);
+        uint32_t counterSinceActivation = amxd_object_get_uint32_t(statsObj, "NumberOfSuccessAttemptsSinceActivation", NULL);
+        amxd_trans_set_value(uint32_t, &transaction, "NumberOfSuccessAttempts", ++counter);
+        amxd_trans_set_value(uint32_t, &transaction, "NumberOfSuccessAttemptsSinceActivation", ++counterSinceActivation);
+    } else {
+        uint32_t counter = amxd_object_get_uint32_t(statsObj, "NumberOfFailedAttempts", NULL);
+        uint32_t counterSinceActivation = amxd_object_get_uint32_t(statsObj, "NumberOfFailedAttemptsSinceActivation", NULL);
+        amxd_trans_set_value(uint32_t, &transaction, "NumberOfFailedAttempts", ++counter);
+        amxd_trans_set_value(uint32_t, &transaction, "NumberOfFailedAttemptsSinceActivation", ++counterSinceActivation);
+    }
+
+    retval = amxd_trans_apply(&transaction, ssh_server_get_dm());
+exit:
+    if(retval != amxd_status_ok) {
+        SAH_TRACEZ_ERROR(ME, "Update of Stats instance failed: %d", retval);
+    }
+    amxd_trans_clean(&transaction);
+    return retval;
+}
+
+static int ssh_server_reset_stats(amxd_object_t* server) {
+    amxd_object_t* stats = amxd_object_get_child(server, "Stats");
+    amxd_trans_t transaction;
+    int retval = 0;
+
+    amxd_trans_init(&transaction);
+    amxd_trans_set_attr(&transaction, amxd_tattr_change_ro, true);
+    amxd_trans_select_object(&transaction, stats);
+
+    amxd_trans_set_value(uint32_t, &transaction, "NumberOfFailedAttemptsSinceActivation", 0);
+    amxd_trans_set_value(uint32_t, &transaction, "NumberOfSuccessAttemptsSinceActivation", 0);
+
+    retval = amxd_trans_apply(&transaction, ssh_server_get_dm());
+
+    if(retval != amxd_status_ok) {
+        SAH_TRACEZ_ERROR(ME, "Update of Stats instance failed: %d", retval);
+    }
+    amxd_trans_clean(&transaction);
+
+    return retval;
+}
+
 static int ssh_server_enable(UNUSED amxd_object_t* templ,
                              amxd_object_t* server,
                              UNUSED void* priv) {
@@ -201,6 +256,7 @@ static int ssh_server_enable(UNUSED amxd_object_t* templ,
         retval = ssh_server_initialize(NULL, server, &is_enabled);
         when_failed(retval, error);
     }
+    ssh_server_reset_stats(server);
     return retval;
 error:
     free(intf);
@@ -508,6 +564,7 @@ static bool ssh_server_dropbear_parse_session_start(const char* output, ssh_serv
     amxc_var_clean(&cast_uint);
 
     ssh_server_create_session_entry(session_obj, pid, user, ipaddr, port);
+    ssh_server_inc_stat(ssh_server->object, true);
 
     free(pid_str);
     free(user);
@@ -708,6 +765,7 @@ static bool ssh_server_dropbear_parse_failed_attempt(const char* output, ssh_ser
     amxc_string_clean(&templ_str);
 
     ssh_server_create_attempt_entry(attempts_obj, pid, user, ipaddr, port);
+    ssh_server_inc_stat(ssh_server->object, false);
 
     ret = true;
 

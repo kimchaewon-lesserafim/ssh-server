@@ -178,15 +178,26 @@ exit:
     return retval;
 }
 
+static amxd_object_t* ssh_server_get_stats_obj(amxd_object_t* server) {
+    amxd_object_t* statsObj = NULL;
+    amxc_string_t templ_str;
+    when_null(server, exit);
+    amxc_string_init(&templ_str, 0);
+    amxc_string_setf(&templ_str, "%sStats", ssh_server_get_vendor_prefix());
+    statsObj = amxd_object_get_child(server, amxc_string_get(&templ_str, 0));
+    amxc_string_clean(&templ_str);
+exit:
+    return statsObj;
+}
+
 static int ssh_server_inc_stat(amxd_object_t* server, bool success) {
-    amxd_object_t* statsObj = amxd_object_get_child(server, "Stats");
     amxd_trans_t transaction;
     int retval = 0;
+    amxd_object_t* statsObj = ssh_server_get_stats_obj(server);
+
+    when_null(statsObj, exit);
 
     amxd_trans_init(&transaction);
-
-    when_null(server, exit);
-
     amxd_trans_set_attr(&transaction, amxd_tattr_change_ro, true);
     amxd_trans_select_object(&transaction, statsObj);
 
@@ -203,32 +214,36 @@ static int ssh_server_inc_stat(amxd_object_t* server, bool success) {
     }
 
     retval = amxd_trans_apply(&transaction, ssh_server_get_dm());
+    amxd_trans_clean(&transaction);
+
 exit:
     if(retval != amxd_status_ok) {
         SAH_TRACEZ_ERROR(ME, "Update of Stats instance failed: %d", retval);
     }
-    amxd_trans_clean(&transaction);
     return retval;
 }
 
 static int ssh_server_reset_stats(amxd_object_t* server) {
-    amxd_object_t* stats = amxd_object_get_child(server, "Stats");
     amxd_trans_t transaction;
     int retval = 0;
+    amxd_object_t* statsObj = ssh_server_get_stats_obj(server);
+
+    when_null(statsObj, exit);
 
     amxd_trans_init(&transaction);
     amxd_trans_set_attr(&transaction, amxd_tattr_change_ro, true);
-    amxd_trans_select_object(&transaction, stats);
+    amxd_trans_select_object(&transaction, statsObj);
 
     amxd_trans_set_value(uint32_t, &transaction, "NumberOfFailedAttemptsSinceActivation", 0);
     amxd_trans_set_value(uint32_t, &transaction, "NumberOfSuccessAttemptsSinceActivation", 0);
 
     retval = amxd_trans_apply(&transaction, ssh_server_get_dm());
+    amxd_trans_clean(&transaction);
 
+exit:
     if(retval != amxd_status_ok) {
         SAH_TRACEZ_ERROR(ME, "Update of Stats instance failed: %d", retval);
     }
-    amxd_trans_clean(&transaction);
 
     return retval;
 }

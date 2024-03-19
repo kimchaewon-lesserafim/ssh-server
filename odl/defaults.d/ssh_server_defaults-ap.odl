@@ -1,9 +1,15 @@
+// default value(s) for Device.IP.Interface reference
+%config {
+    %global ip_intf_lan = "Device.IP.Interface.2.";
+}
+#include "global_ip_interfaces.odl";
+
 %populate {
     object SSH {
         object Server {
             instance add("lan") {
                 parameter Enable = true;
-                parameter Interface = "Device.IP.Interface.2.";
+                parameter Interface = "${ip_intf_lan}";
                 parameter Port = 22;
                 parameter AllowPasswordLogin = true;
                 parameter AllowRootLogin = true;

@@ -108,7 +108,7 @@ static int ssh_server_query_ssh_group(amxd_object_t* server) {
     // We are not querying a parameter and mod-dmext makes sure there is no dot
     // Reuse previous string
     amxc_string_setf(&templ_str, "%s.Groupname", group_path);
-    rv = amxb_get(bus_ctx, amxc_string_get(&templ_str, 0), 0, &res, 0);
+    rv = amxb_get(bus_ctx, amxc_string_get(&templ_str, 0), 0, &res, 5);
     when_failed_trace(rv, exit, ERROR, "Failed to get SSH group '%s' from bus: %d", group_path, rv);
 
     // [{ path = { Groupname = "group" } }]

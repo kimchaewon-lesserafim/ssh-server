@@ -1143,45 +1143,6 @@ void test_ssh_server_allow_all_ipvx(UNUSED void** state) {
     assert_string_equal(GETP_CHAR(fw_entry, "source_prefix"), "2001:db8:1234:72a2::/64");
 }
 
-void test_ssh_server_move_old_authorized_key(UNUSED void** state) {
-    amxd_object_t* ssh = amxd_dm_findf(&dm, "SSH.");
-    amxd_object_t* old_server_keys_templ = amxd_dm_findf(&dm, "SSH.Server.1.AuthorizedKey");
-    amxd_object_t* server_keys_templ = amxd_dm_findf(&dm, "SSH.AuthorizedKey");
-    amxd_object_t* new_key1 = amxd_dm_findf(&dm, "SSH.AuthorizedKey.1");
-    amxd_object_t* new_key2 = amxd_dm_findf(&dm, "SSH.AuthorizedKey.2");
-
-    amxd_object_t* old_key1 = amxd_dm_findf(&dm, "SSH.Server.1.AuthorizedKey.mykey");
-    amxd_object_t* old_key2 = amxd_dm_findf(&dm, "SSH.Server.2.AuthorizedKey.mykey");
-    char* cmp_string1 = NULL;
-    char* cmp_string2 = NULL;
-
-    assert_non_null(ssh);
-    assert_non_null(old_server_keys_templ);
-    assert_non_null(server_keys_templ);
-
-    // two defaults with a key
-    assert_int_equal(amxd_object_get_value(uint32_t, ssh, "AuthorizedKeyNumberOfEntries", 0), 2);
-    // Single server has 1 key
-    assert_int_equal(amxd_object_get_value(uint32_t, amxd_dm_findf(&dm, "SSH.Server.1"), "AuthorizedKeyNumberOfEntries", 0), 1);
-    assert_int_equal(amxd_object_get_value(uint32_t, amxd_dm_findf(&dm, "SSH.Server.2"), "AuthorizedKeyNumberOfEntries", 0), 1);
-
-    assert_non_null(new_key1);
-    assert_non_null(new_key2);
-    assert_non_null(old_key1);
-    assert_non_null(old_key2);
-
-
-    cmp_string1 = amxd_object_get_value(cstring_t, new_key1, "Key", 0);
-    cmp_string2 = amxd_object_get_value(cstring_t, new_key2, "Key", 0);
-
-    // One of them is key1
-    assert_true((strcmp(cmp_string1, "ssh-rsa key1 root@host") == 0) || (strcmp(cmp_string2, "ssh-rsa key1 root@host") == 0));
-    assert_true((strcmp(cmp_string1, "ssh-rsa key2 root@host") == 0) || (strcmp(cmp_string2, "ssh-rsa key2 root@host") == 0));
-
-    free(cmp_string1);
-    free(cmp_string2);
-}
-
 void test_ssh_group_settings(UNUSED void** state) {
     // Check parameter for group
     // Check vendor prefix

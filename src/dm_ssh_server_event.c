@@ -905,66 +905,6 @@ exit1:
     return retval;
 }
 
-/* Only added to mitigate SHG-3040 */
-static int _ssh_server_move_old_authorized_keys(UNUSED amxd_object_t* templ,
-                                                amxd_object_t* key,
-                                                UNUSED void* priv) {
-    char* rawkey = NULL;
-    const char* alias = NULL;
-    int retval = amxd_status_unknown_error;
-    amxd_object_t* root = amxd_dm_get_root(ssh_server_get_dm());
-    amxd_object_t* sshkeys = amxd_object_findf(root, "SSH.AuthorizedKey");
-    amxd_trans_t transaction;
-
-    amxd_trans_init(&transaction);
-
-    when_null(key, exit);
-    when_null(sshkeys, exit);
-
-    rawkey = amxd_object_get_value(cstring_t, key, "Key", NULL);
-    when_null(rawkey, exit);
-
-    alias = amxd_object_get_name(key, AMXD_OBJECT_NAMED);
-
-    // If duplicate alias, create new
-    if(amxd_object_get_instance(sshkeys, alias, 0) != NULL) {
-        alias = NULL;
-    }
-
-    amxd_trans_set_attr(&transaction, amxd_tattr_change_ro, true);
-    amxd_trans_select_object(&transaction, sshkeys);
-    retval = amxd_trans_add_inst(&transaction, 0, alias);
-    when_failed_trace(retval, exit, WARNING, "Could not add new key instance %s", amxd_object_get_name(key, AMXD_OBJECT_NAMED));
-    amxd_trans_set_value(cstring_t, &transaction, "Key", rawkey);
-    retval = amxd_trans_apply(&transaction, ssh_server_get_dm());
-    if(retval != amxd_status_ok) {
-        SAH_TRACEZ_WARNING(ME, "Could not retain set old key %s", amxd_object_get_name(key, AMXD_OBJECT_NAMED));
-    }
-
-exit:
-    amxd_trans_clean(&transaction);
-    free(rawkey);
-    return retval;
-}
-
-/*  Check SHG-3040 for more info.
-    Added to fix the migration issues due to modifications to the datamodel.
-    This function moves the AuthorizedKey of a server (SSH.Server.<alias>.AuthorizedKey)
-    to SSH.AuthorizedKey.
-
-    In case the alias already exists, a new one is generated. */
-static int _ssh_server_move_authorized_keys(UNUSED amxd_object_t* templ,
-                                            amxd_object_t* server,
-                                            UNUSED void* priv) {
-    when_null(server, exit);
-    amxd_object_t* old_authkeys = amxd_object_findf(server, "AuthorizedKey");
-    when_null(old_authkeys, exit);
-    amxd_object_for_all(old_authkeys, "*", _ssh_server_move_old_authorized_keys, NULL);
-
-exit:
-    return 0;
-}
-
 void _app_start(UNUSED const char* const event_name,
                 UNUSED const amxc_var_t* const event_data,
                 UNUSED void* const priv) {
@@ -984,10 +924,6 @@ void _app_start(UNUSED const char* const event_name,
     _ssh_server_authorized_keys_changed(NULL, NULL, &start);
     amxd_object_t* servers = amxd_object_get_child(ssh, "Server");
     amxd_object_for_all(servers, "*", ssh_server_initialize, &is_enabled);
-
-    // Temporary as workaround for SHG-3040 - Migration issues
-    amxd_object_for_all(servers, "*", _ssh_server_move_authorized_keys, NULL);
-
     amxc_var_clean(&args);
     amxc_var_clean(&ret);
 }
@@ -1197,7 +1133,6 @@ void _ssh_server_authorized_keys_changed(UNUSED const char* const event_name,
     if((start == NULL) || (*start == false)) {
         amxd_object_for_all(servers, "[State != 'Disabled'].", ssh_server_disable, NULL);
     }
-
     ssh_handle_authorized_keys_changed(obj);
     if((start == NULL) || (*start == false)) {
         amxd_object_for_all(servers, "[Enable == true].", ssh_server_enable, NULL);

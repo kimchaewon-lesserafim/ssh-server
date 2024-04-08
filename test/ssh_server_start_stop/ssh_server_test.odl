@@ -13,22 +13,12 @@ include "../../odl/ssh_server_definition.odl";
             parameter AllowAllIPv4 = true;
             parameter AllowAllIPv6 = true;
             parameter '${prefix_}GroupRestriction' = "Device.Users.Group.root-group";
-            object AuthorizedKey {
-                instance add (0,"mykey") {
-                    parameter Key = "ssh-rsa key1 root@host";
-                }
-            } 
         }
         instance add (0,"") {
             parameter Port = 2223;
             parameter Interface = "lan";
             parameter AllowAllIPv4 = true;
             parameter AllowAllIPv6 = true;
-            object AuthorizedKey {
-                instance add (0,"mykey") { // Use same alias here!
-                    parameter Key = "ssh-rsa key2 root@host";
-                }
-            } 
         }
     }
 }

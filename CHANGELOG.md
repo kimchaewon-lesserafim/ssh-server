@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.3 - 2024-04-08(15:31:59 +0000)
+
+### Other
+
+- No password required to login using ssh after a reset_hard
+
 ## Release v0.6.2 - 2024-04-08(15:25:13 +0000)
 
 ### Other

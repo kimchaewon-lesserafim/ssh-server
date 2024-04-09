@@ -57,6 +57,8 @@
 ** POSSIBILITY OF SUCH DAMAGE.
 **
 ****************************************************************************/
+#include "global_amxb_timeouts.odl";
+
 %config {
     name = "ssh_server";
     storage-type = "odl";

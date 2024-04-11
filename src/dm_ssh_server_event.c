@@ -146,6 +146,7 @@ static int ssh_server_start(UNUSED amxd_object_t* templ,
     when_null(server, exit);
     /* enable firewall rules */
     ssh_server_enable_fw_services(server); // best effort, assume the firewall rule will be created
+    ssh_server_query_ssh_group(server);
 
     ssh_server = (ssh_server_instance_t*) server->priv;
     dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;

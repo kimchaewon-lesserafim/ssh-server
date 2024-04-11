@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.5 - 2024-04-11(09:12:01 +0000)
+
+### Other
+
+- [SSH] connection established using users who are not part of the GroupRestriction.
+
 ## Release v0.6.4 - 2024-04-10(10:01:56 +0000)
 
 ### Changes

@@ -80,6 +80,7 @@ int ssh_server_cleanup(UNUSED amxd_object_t* templ,
             free(ssh_server->ssh_group);
             ssh_server->ssh_group = NULL;
         }
+        amxc_string_clean(&ssh_server->log);
         free(ssh_server);
         instance->priv = NULL;
     }

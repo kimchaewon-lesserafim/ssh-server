@@ -92,6 +92,7 @@ typedef struct ssh_server_instance_ {
     amxc_string_t intf_str;
     uint32_t pid;
     char* ssh_group;
+    amxc_string_t log;
 } ssh_server_instance_t;
 
 #ifdef __cplusplus

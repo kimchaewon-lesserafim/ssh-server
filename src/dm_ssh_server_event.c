@@ -819,12 +819,19 @@ void PRIVATE ssh_server_read_subproc(int fd, void* priv) {
     while((read = getline(&line, &len, fp)) != -1) {
         SAH_TRACEZ_INFO(ME, "Dropbear stderr with length %zu:%s", read, line);
 
-        if(!ssh_server_dropbear_parse_session_start(line, ssh_server) &&
-           !ssh_server_dropbear_parse_session_end(line, ssh_server) &&
-           !ssh_server_dropbear_parse_failed_attempt(line, ssh_server)) {
-            SAH_TRACEZ_INFO(ME, "Dropbear output did not match with regex");
+        amxc_string_append(&ssh_server->log, line, read);
+
+        if(line[read - 1] == '\n') {
+            if(!ssh_server_dropbear_parse_session_start(amxc_string_get(&ssh_server->log, 0), ssh_server) &&
+               !ssh_server_dropbear_parse_session_end(amxc_string_get(&ssh_server->log, 0), ssh_server) &&
+               !ssh_server_dropbear_parse_failed_attempt(amxc_string_get(&ssh_server->log, 0), ssh_server)) {
+                SAH_TRACEZ_INFO(ME, "Dropbear output did not match with regex");
+            }
+            amxc_string_reset(&ssh_server->log);
+            break;
         }
     }
+
     fclose(fp);
     free(line);
 exit:
@@ -839,6 +846,7 @@ static int ssh_server_create(ssh_server_instance_t** ssh_server,
     *ssh_server = calloc(1, sizeof(ssh_server_instance_t));
     when_null(*ssh_server, exit);
     amxc_string_init(&(*ssh_server)->intf_str, 0);
+    amxc_string_init(&(*ssh_server)->log, 0);
     (*ssh_server)->object = instance;
     instance->priv = *ssh_server;
 

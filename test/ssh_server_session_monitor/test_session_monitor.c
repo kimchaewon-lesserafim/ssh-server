@@ -348,7 +348,6 @@ static void trigger_session_handler(ssh_server_instance_t* ssh_server) {
 }
 
 static void session_start(ssh_server_instance_t* ssh_server, const char* user, const char* ip, uint32_t port, uint32_t pid) {
-
     amxc_string_t start_output;
     amxc_string_init(&start_output, 0);
     amxc_string_setf(&start_output, "[%d] Mar 08 13:47:24 Password auth succeeded for '%s' from %s:%d\n", pid, user, ip, port);
@@ -360,6 +359,33 @@ static void session_start(ssh_server_instance_t* ssh_server, const char* user, c
     amxc_var_add(uint32_t, &ssh_server->proc_ctrl->child_proc_pids, pid);
 
     trigger_session_handler(ssh_server);
+}
+
+static void session_start_fragmented(ssh_server_instance_t* ssh_server, const char* user, const char* ip, uint32_t port, uint32_t pid) {
+    amxc_string_t start_output1;
+    amxc_string_t start_output2;
+    char* dump1 = NULL;
+    char* dump2 = NULL;
+
+    amxc_string_init(&start_output1, 0);
+    amxc_string_setf(&start_output1, "[%d] Mar 08 13:47:24 Password auth succeeded for '%s' ", pid, user);
+    dump1 = amxc_string_take_buffer(&start_output1);
+    dropbear_write_log(dump1);
+    free(dump1);
+    amxc_string_clean(&start_output1);
+
+    trigger_session_handler(ssh_server); //parse first part of log
+
+    amxc_string_init(&start_output2, 0);
+    amxc_string_setf(&start_output2, "from %s:%d\n", ip, port);
+    dump2 = amxc_string_take_buffer(&start_output2);
+    dropbear_write_log(dump2);
+    free(dump2);
+    amxc_string_clean(&start_output2);
+
+    amxc_var_add(uint32_t, &ssh_server->proc_ctrl->child_proc_pids, pid);
+
+    trigger_session_handler(ssh_server); //parse second part of log
 }
 
 static void session_failed(ssh_server_instance_t* ssh_server, const char* user, const char* ip, uint32_t port, uint32_t pid) {
@@ -462,18 +488,20 @@ void test_ssh_monitors_session(UNUSED void** state) {
 
     session_start(ssh_server, "user", "192.168.1.100", 6666, 1111);
     session_start(ssh_server, "dre", "fd35:2e30:4632:0:e6c6:7348:3946:257f", 6667, 1112);
+    session_start_fragmented(ssh_server, "root", "192.168.1.55", 6668, 1113);
     handle_events();
 
     amxd_object_t* stats_obj = amxd_object_get_child(server, "Stats");
     const uint32_t successCounter = amxd_object_get_value(uint32_t, stats_obj, "NumberOfSuccessAttempts", NULL);
     assert_non_null(stats_obj);
-    assert_int_equal(successCounter, 2);
+    assert_int_equal(successCounter, 3);
 
     amxd_object_t* sessions_obj = amxd_object_get_child(server, "Session");
     assert_non_null(sessions_obj);
     int nbsessions = 0;
     amxd_object_t* session1;
     amxd_object_t* session2;
+    amxd_object_t* session3;
 
     amxd_object_for_each(instance, child_it, sessions_obj) {
         amxd_object_t* instance_obj = amxc_llist_it_get_data(child_it, amxd_object_t, it);
@@ -484,12 +512,14 @@ void test_ssh_monitors_session(UNUSED void** state) {
             session1 = instance_obj;
         } else if(nbsessions == 1) {
             session2 = instance_obj;
+        } else if(nbsessions == 2) {
+            session3 = instance_obj;
         }
 
         nbsessions++;
     }
 
-    assert_int_equal(nbsessions, 2);
+    assert_int_equal(nbsessions, 3);
 
     // Session 1
     assert_non_null(session1);
@@ -521,8 +551,23 @@ void test_ssh_monitors_session(UNUSED void** state) {
     assert_string_equal(str, "fd35:2e30:4632:0:e6c6:7348:3946:257f");
     free(str);
 
+    // Session 3
+    assert_non_null(session3);
+    dat = amxd_object_get_value(uint32_t, session3, "PID", NULL);
+    assert_int_equal(dat, 1113);
 
-    assert_int_equal(amxd_object_get_value(uint32_t, server, "SessionNumberOfEntries", NULL), 2);
+    dat = amxd_object_get_value(uint32_t, session3, "Port", NULL);
+    assert_int_equal(dat, 6668);
+
+    str = amxd_object_get_value(cstring_t, session3, "User", NULL);
+    assert_string_equal(str, "root");
+    free(str);
+    str = amxd_object_get_value(cstring_t, session3, "IPAddress", NULL);
+    assert_string_equal(str, "192.168.1.55");
+    free(str);
+
+
+    assert_int_equal(amxd_object_get_value(uint32_t, server, "SessionNumberOfEntries", NULL), 3);
     session1 = NULL;
     session_stop(ssh_server, "user", "192.168.1.100", 6666, 1111);
     handle_events();
@@ -535,8 +580,8 @@ void test_ssh_monitors_session(UNUSED void** state) {
         nbsessions++;
     }
 
-    assert_int_equal(nbsessions, 1);
-    assert_int_equal(amxd_object_get_value(uint32_t, server, "SessionNumberOfEntries", NULL), 1);
+    assert_int_equal(nbsessions, 2);
+    assert_int_equal(amxd_object_get_value(uint32_t, server, "SessionNumberOfEntries", NULL), 2);
 
     read_sigalrm();
     amxp_timers_calculate();

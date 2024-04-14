@@ -821,7 +821,7 @@ void PRIVATE ssh_server_read_subproc(int fd, void* priv) {
 
         amxc_string_append(&ssh_server->log, line, read);
 
-        if(line[read - 1] == '\n') {
+        if((read > 0) && (line[read - 1] == '\n')) {
             if(!ssh_server_dropbear_parse_session_start(amxc_string_get(&ssh_server->log, 0), ssh_server) &&
                !ssh_server_dropbear_parse_session_end(amxc_string_get(&ssh_server->log, 0), ssh_server) &&
                !ssh_server_dropbear_parse_failed_attempt(amxc_string_get(&ssh_server->log, 0), ssh_server)) {

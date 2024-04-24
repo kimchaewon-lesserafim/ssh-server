@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.9 - 2024-04-24(15:27:25 +0000)
+
+### Other
+
+- [ssh-server] add support for authorized_keys for user groups
+
 ## Release v0.6.8 - 2024-04-18(10:39:19 +0000)
 
 ### Other

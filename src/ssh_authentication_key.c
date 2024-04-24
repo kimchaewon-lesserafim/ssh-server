@@ -68,41 +68,187 @@
 #include "dm_ssh_server.h"
 
 #define AUTHORIZED_KEY "/etc/dropbear/authorized_keys"
-static int add_server_authkeys_to_file(amxd_object_t* obj, FILE* keyfile) {
-    int retval = -1;
+
+#define string_empty(X) ((X == NULL) || (*X == '\0'))
+
+#define MAX_KEY_FILES 10
+
+char* authKeyFile[MAX_KEY_FILES];
+int numAuthKeyFiles = 0;
+
+static bool authKeyFile_exists(char* path) {
+    for(int i = 0; i < numAuthKeyFiles; i++) {
+        if(strcmp(authKeyFile[i], path) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool addAuthKeyFile(char* path) {
+    bool ret = false;
+    if(authKeyFile_exists(path)) {
+        goto exit;
+    }
+
+    if(numAuthKeyFiles < MAX_KEY_FILES) {
+        authKeyFile[numAuthKeyFiles++] = strdup(path);
+        ret = true;
+    }
+exit:
+    return ret;
+}
+
+static bool query_ssh_user(char* userPath, char** user) {
+    SAH_TRACEZ_INFO(ME, "ssh_server_query_ssh_group");
+    amxb_bus_ctx_t* bus_ctx = amxb_be_who_has("Users");
+    amxc_string_t templ_str;
+    amxc_var_t res;
+    const char* tmp = NULL;
+    bool ret = false;
+
+    amxc_string_init(&templ_str, 0);
+    amxc_var_init(&res);
+
+    when_null_trace(bus_ctx, exit, ERROR, "No bus_ctx");
+    if(string_empty(userPath)) {
+        goto exit;
+    }
+
+    amxc_string_setf(&templ_str, "%s", userPath);
+    amxc_string_replace(&templ_str, "Device.", "", UINT32_MAX);
+    amxc_string_append(&templ_str, ".Username", 1);
+    amxc_string_replace(&templ_str, "..", ".", UINT32_MAX);
+
+    if(amxb_get(bus_ctx, amxc_string_get(&templ_str, 0), 0, &res, 5) != AMXB_STATUS_OK) {
+        SAH_TRACEZ_ERROR(ME, "Failed to get SSH user '%s'", userPath);
+        goto exit;
+    }
+
+    tmp = GET_CHAR(GETI_ARG(GETI_ARG(&res, 0), 0), "Username");
+
+    if(!tmp) {
+        goto exit;
+    }
+
+    *user = strdup(tmp);
+    ret = true;
+
+exit:
+    amxc_string_clean(&templ_str);
+    amxc_var_clean(&res);
+    return ret;
+}
+
+static bool get_key_path(char* user, char** keyPath) {
+    amxc_string_t path;
+    bool ret = false;
+    amxc_string_init(&path, 0);
+    if(string_empty(user)) {
+        goto exit;
+    }
+
+    if(strcmp(user, "root") == 0) {
+        amxc_string_setf(&path, "%s", AUTHORIZED_KEY);
+        *keyPath = amxc_string_take_buffer(&path);
+        ret = true;
+        goto exit;
+    }
+
+    amxc_string_setf(&path, "/home/%s/.ssh/", user);
+
+    // Check if .ssh directory exists
+    if(!amxp_dir_is_directory(amxc_string_get(&path, 0))) {
+        // Directory does not exist, create it
+        if(amxp_dir_make(amxc_string_get(&path, 0), 0600)) {
+            SAH_TRACEZ_ERROR(ME, "Error creating .ssh directory");
+            goto exit;
+        }
+    }
+
+    amxc_string_setf(&path, "/home/%s/.ssh/authorized_keys", user);
+
+    *keyPath = amxc_string_take_buffer(&path);
+    ret = true;
+
+exit:
+    amxc_string_clean(&path);
+    return ret;
+}
+
+static int clean_authkeys_files(void) {
+    SAH_TRACEZ_INFO(ME, "clean_authkeys_files");
+    for(int i = 0; i < numAuthKeyFiles; i++) {
+        if(access(authKeyFile[i], F_OK) != -1) {
+            unlink(authKeyFile[i]);
+        }
+        free(authKeyFile[i]);
+        authKeyFile[i] = NULL;
+    }
+    numAuthKeyFiles = 0;
+    return numAuthKeyFiles;
+}
+
+static int add_server_authkeys_to_file(amxd_object_t* obj) {
+    int retval = 0;
     SAH_TRACEZ_INFO(ME, "add_server_authkeys_to_file");
     when_null(obj, exit);
-    when_null(keyfile, exit);
-    retval = 0;
     amxd_object_t* auth_obj = amxd_object_get_child(obj, "AuthorizedKey");
     when_null(auth_obj, exit);
     amxd_object_for_each(instance, it, auth_obj) {
         amxd_object_t* instance = amxc_container_of(it, amxd_object_t, it);
+        char* userPath = amxd_object_get_value(cstring_t, instance, "User", NULL);
         char* key = amxd_object_get_value(cstring_t, instance, "Key", NULL);
+        char* user = NULL;
+        char* keyPath = NULL;
+        FILE* keyfile = NULL;
+
+        if(string_empty(userPath) || string_empty(key)) {
+            goto err;
+        }
+
         SAH_TRACEZ_INFO(ME, "authentication instance: %s  key: %s",
                         amxd_object_get_name(instance, AMXD_OBJECT_NAMED), key);
-        if(key && *key) {
-            retval = fwrite(key, strlen(key), 1, keyfile);
-            free(key);
-            if(retval != 1) {
-                goto err;
-            }
-            retval = fwrite("\n", sizeof(char), 1, keyfile); /*new line between keys*/
-            if(retval != 1) {
-                goto err;
-            }
-            retval = 0;
-            continue;
-        } else {
-            if(key) {
-                free(key);
-            }
+
+        query_ssh_user(userPath, &user);
+        if(string_empty(user)) {
+            goto err;
         }
-        continue;
+
+        get_key_path(user, &keyPath);
+        if(string_empty(keyPath)) {
+            goto err;
+        }
+
+        if((!authKeyFile_exists(keyPath)) && (numAuthKeyFiles >= MAX_KEY_FILES)) {
+            SAH_TRACEZ_ERROR(ME, "Key ignored - Max AuthorizedKey files reached");
+            goto err;
+        }
+
+        keyfile = fopen(keyPath, "a");
+        when_null_trace(keyfile, err, ERROR, "unable to open %s for writing: %s", keyPath, strerror(errno));
+
+        if(fwrite(key, strlen(key), 1, keyfile) != 1) {
+            SAH_TRACEZ_ERROR(ME, "authentication instance: %s unable to write key to %s: %s", amxd_object_get_name(instance, AMXD_OBJECT_NAMED), keyPath, strerror(errno));
+            fclose(keyfile);
+            goto err;
+        }
+
+        if(fwrite("\n", sizeof(char), 1, keyfile) != 1) {
+            SAH_TRACEZ_ERROR(ME, "authentication instance: %s unable to write newline to %s: %s", amxd_object_get_name(instance, AMXD_OBJECT_NAMED), keyPath, strerror(errno));
+            fclose(keyfile);
+            goto err;
+        }
+
+        fflush(keyfile);
+        fclose(keyfile);
+        keyfile = NULL;
+        addAuthKeyFile(keyPath);
 err:
-        SAH_TRACEZ_ERROR(ME, "authentication instance: %s unable to write to %s: %s", amxd_object_get_name(instance, AMXD_OBJECT_NAMED), AUTHORIZED_KEY ".tmp", strerror(errno));
-        retval = -1;
-        break;
+        free(userPath);
+        free(user);
+        free(key);
+        free(keyPath);
     }
 exit:
     SAH_TRACEZ_INFO(ME, "retval authkey: %d", retval);
@@ -112,33 +258,8 @@ exit:
 void ssh_handle_authorized_keys_changed(amxd_object_t* ssh_obj) {
     SAH_TRACEZ_INFO(ME, "ssh_handle_authorized_keys_changed");
     when_null(ssh_obj, exit);
-    /* WARNING: current implementation relies on dropbear: dropbear currently
-       does not allow the use of different authorized key files on a running
-       instance base. To overcome this current restriction and give a sense to a server
-       instance based AuthorizedKey dm parameter it has been decided on short term to
-       collect all the AuthorizedKey parameter values and store them all in the shared
-       Authorized key file. This means keys are shared and not exclusively reserved for
-       a running instance. This may change in the future if we decide to switch to another
-       implementation or when the rootpath authorized path will be made configurable in
-       opensource dropbear(TODO SAH?)
-     */
-    int ret = -1;
-    FILE* keyfile = fopen(AUTHORIZED_KEY ".tmp", "w");
-    when_null_trace(keyfile, exit, ERROR, "unable to open %s for writing: %s", AUTHORIZED_KEY ".tmp", strerror(errno));
-
-    ret = add_server_authkeys_to_file(ssh_obj, keyfile);
-
-    fflush(keyfile);
-    fclose(keyfile);
-    if(!ret) {
-        if(rename(AUTHORIZED_KEY ".tmp", AUTHORIZED_KEY) < 0) {
-            SAH_TRACEZ_ERROR(ME, "unable to rename %s to %s: %s", AUTHORIZED_KEY ".tmp", AUTHORIZED_KEY, strerror(errno));
-        }
-        if(chmod(AUTHORIZED_KEY, S_IRUSR | S_IWUSR) < 0) {
-            SAH_TRACEZ_ERROR(ME, "error changing mode of configuration file %s: %s", AUTHORIZED_KEY, strerror(errno));
-        }
-    }
-    unlink(AUTHORIZED_KEY ".tmp");
+    clean_authkeys_files();
+    add_server_authkeys_to_file(ssh_obj);
 exit:
     return;
 }

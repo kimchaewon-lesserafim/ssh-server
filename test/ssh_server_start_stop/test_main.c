@@ -77,6 +77,8 @@ int main(void) {
         cmocka_unit_test(test_ssh_server_destroy_action_can_not_be_used_for_other_action),
         cmocka_unit_test(test_ssh_server_allow_all_ipvx),
         cmocka_unit_test(test_dropbear_cmd_args),
+        cmocka_unit_test(test_ssh_add_authkey),
+        cmocka_unit_test(test_ssh_del_authkey),
         cmocka_unit_test(test_ssh_group_settings),
     };
     return cmocka_run_group_tests(tests, test_ssh_server_setup, test_ssh_server_teardown);

@@ -57,6 +57,8 @@
 #include <stdarg.h>
 #include <cmocka.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 
 #include <amxc/amxc.h>
 #include <amxp/amxp.h>
@@ -179,6 +181,7 @@ int __wrap_amxp_proc_ctrl_new(amxp_proc_ctrl_t** proc, amxp_proc_ctrl_cmd_t cmd_
 void __wrap_amxp_proc_ctrl_delete(amxp_proc_ctrl_t** proc);
 int __wrap_amxp_proc_ctrl_stop(amxp_proc_ctrl_t* proc);
 int __wrap_amxp_proc_ctrl_start(amxp_proc_ctrl_t* proc, uint32_t minutes, amxc_var_t* settings);
+bool __wrap_query_ssh_user(char* userPath, char** user);
 
 amxb_bus_ctx_t* __wrap_amxb_be_who_has(const char* object_path);
 int __wrap_amxb_get(amxb_bus_ctx_t* const bus_ctx,
@@ -202,7 +205,7 @@ int __wrap_amxm_close_all(void) {
     return 0;
 }
 
-// FIREWALL CONFIGURATTION
+// FIREWALL CONFIGURATION
 // Somehow we need to check the configuration of the firewall.
 // Lets store a copy of the arguments in a key-value map to allow
 // verification in the tests.
@@ -408,9 +411,8 @@ int __wrap_amxb_get(UNUSED amxb_bus_ctx_t* const bus_ctx,
     amxc_var_set_type(elem, AMXC_VAR_ID_HTABLE);
     amxc_var_t* groupname = amxc_var_add_new_key(elem, "Groupname");
     amxc_var_set(cstring_t, groupname, "testgroup");
-
-    printf("reply amxb_get with ssh group name: 'testgroup'\n");
-
+    amxc_var_t* username = amxc_var_add_new_key(elem, "Username");
+    amxc_var_set(cstring_t, username, "ssh_lan");
     return 0;
 }
 
@@ -450,6 +452,7 @@ int test_ssh_server_setup(UNUSED void** state) {
     assert_int_equal(amxo_resolver_ftab_add(&parser, "ssh_server_interface_changed", AMXO_FUNC(_ssh_server_interface_changed)), 0);
     assert_int_equal(amxo_resolver_ftab_add(&parser, "ssh_server_ssh_group_changed", AMXO_FUNC(_ssh_server_ssh_group_changed)), 0);
     assert_int_equal(amxo_resolver_ftab_add(&parser, "ssh_server_settings_changed", AMXO_FUNC(_ssh_server_settings_changed)), 0);
+    assert_int_equal(amxo_resolver_ftab_add(&parser, "ssh_server_authorized_keys_changed", AMXO_FUNC(_ssh_server_authorized_keys_changed)), 0);
     assert_int_equal(amxo_resolver_ftab_add(&parser, "close_sessions", AMXO_FUNC(_close_sessions)), 0);
 
     assert_int_equal(amxo_parser_parse_file(&parser, odl_defs, root_obj), 0);
@@ -1061,8 +1064,8 @@ void test_ssh_server_destroy_action_can_not_be_used_for_other_action(UNUSED void
 void test_ssh_server_allow_all_ipvx(UNUSED void** state) {
     amxd_object_t* server = NULL;
     amxd_trans_t transaction;
-    ssh_server_instance_t* ssh_server = NULL;
     amxc_var_t* fw_entry = NULL;
+    ssh_server_instance_t* ssh_server = NULL;
 
     amxd_trans_init(&transaction);
     amxd_trans_select_pathf(&transaction, "SSH.Server.");
@@ -1159,6 +1162,158 @@ void test_ssh_group_settings(UNUSED void** state) {
 
     assert_non_null(ssh_server->ssh_group);
     assert_string_equal(ssh_server->ssh_group, "testgroup");
+}
+
+void test_ssh_add_authkey(UNUSED void** state) {
+    amxd_object_t* authKey = NULL;
+    amxd_trans_t transaction;
+    bool found1 = false;
+    bool found2 = false;
+    char* line = NULL;
+    size_t len = 0;
+    ssize_t read = 0;
+    amxc_string_t str;
+
+    mkdir("/home/ssh_lan", 0700);
+    FILE* file = fopen("/home/ssh_lan/.ssh/authorized_keys", "r");
+    assert_null(file);
+    if(file) {
+        fclose(file);
+    }
+
+    will_return_always(__wrap_amxp_proc_ctrl_stop, 0);
+
+    amxd_trans_init(&transaction);
+    amxd_trans_select_pathf(&transaction, "SSH.AuthorizedKey.");
+    amxd_trans_add_inst(&transaction, 0, "test");
+    amxd_trans_set_value(cstring_t, &transaction, "User", "Device.Users.User.ssh_lan-user.");
+    amxd_trans_set_value(cstring_t, &transaction, "Key", "key");
+    assert_int_equal(amxd_trans_apply(&transaction, &dm), 0);
+    amxd_trans_clean(&transaction);
+    handle_events();
+
+    authKey = amxd_dm_findf(&dm, "SSH.AuthorizedKey.test.");
+    assert_non_null(authKey);
+
+    assert_str_attr_equal(authKey, "User", "Device.Users.User.ssh_lan-user.");
+    assert_str_attr_equal(authKey, "Key", "key");
+
+    file = fopen("/home/ssh_lan/.ssh/authorized_keys", "r");
+    assert_non_null(file);
+
+    amxc_string_init(&str, 0);
+
+    while((read = getline(&line, &len, file)) != -1) {
+        if(read > 0) {
+            amxc_string_set(&str, line);
+            if(amxc_string_search(&str, "key", 0) != -1) {
+                found1 = true;
+                break;
+            }
+            amxc_string_reset(&str);
+        }
+    }
+
+    amxc_string_clean(&str);
+    fclose(file);
+    file = NULL;
+    assert_true(found1);
+
+    amxd_trans_init(&transaction);
+    amxd_trans_select_pathf(&transaction, "SSH.AuthorizedKey.");
+    amxd_trans_add_inst(&transaction, 0, "anotherTest");
+    amxd_trans_set_value(cstring_t, &transaction, "User", "Device.Users.User.ssh_lan-user.");
+    amxd_trans_set_value(cstring_t, &transaction, "Key", "anotherKey");
+    assert_int_equal(amxd_trans_apply(&transaction, &dm), 0);
+    amxd_trans_clean(&transaction);
+    handle_events();
+
+    authKey = amxd_dm_findf(&dm, "SSH.AuthorizedKey.anotherTest.");
+    assert_non_null(authKey);
+
+    assert_str_attr_equal(authKey, "User", "Device.Users.User.ssh_lan-user.");
+    assert_str_attr_equal(authKey, "Key", "anotherKey");
+
+    found1 = false;
+    found2 = false;
+
+    file = fopen("/home/ssh_lan/.ssh/authorized_keys", "r");
+    assert_non_null(file);
+    amxc_string_init(&str, 0);
+
+    while((read = getline(&line, &len, file)) != -1) {
+        if(read > 0) {
+            amxc_string_set(&str, line);
+            if(amxc_string_search(&str, "key", 0) != -1) {
+                found1 = true;
+            }
+            if(amxc_string_search(&str, "key", 0) != -1) {
+                found2 = true;
+            }
+            if(found1 && found2) {
+                break;
+            }
+            amxc_string_reset(&str);
+        }
+    }
+    amxc_string_clean(&str);
+    free(line);
+    fclose(file);
+    assert_true(found1);
+    assert_true(found2);
+}
+
+void test_ssh_del_authkey(UNUSED void** state) {
+    amxd_object_t* authKey = NULL;
+    amxd_trans_t transaction;
+    bool found = false;
+    char* line = NULL;
+    size_t len = 0;
+    ssize_t read = 0;
+    amxc_string_t str;
+
+    amxd_trans_init(&transaction);
+    amxd_trans_select_pathf(&transaction, "SSH.AuthorizedKey.");
+    amxd_trans_del_inst(&transaction, 0, "test");
+    assert_int_equal(amxd_trans_apply(&transaction, &dm), 0);
+    amxd_trans_clean(&transaction);
+    handle_events();
+
+    authKey = amxd_dm_findf(&dm, "SSH.AuthorizedKey.test.");
+    assert_null(authKey);
+
+    FILE* file = fopen("/home/ssh_lan/.ssh/authorized_keys", "r");
+    assert_non_null(file);
+    amxc_string_init(&str, 0);
+    while((read = getline(&line, &len, file)) != -1) {
+        if(read > 0) {
+            amxc_string_set(&str, line);
+            if(amxc_string_search(&str, "key", 0) != -1) {
+                found = true;
+                break;
+            }
+            amxc_string_reset(&str);
+        }
+    }
+
+    fclose(file);
+    file = NULL;
+    amxc_string_clean(&str);
+    free(line);
+    assert_true(!found);
+
+    amxd_trans_init(&transaction);
+    amxd_trans_select_pathf(&transaction, "SSH.AuthorizedKey.");
+    amxd_trans_del_inst(&transaction, 0, "anotherTest");
+    assert_int_equal(amxd_trans_apply(&transaction, &dm), 0);
+    amxd_trans_clean(&transaction);
+    handle_events();
+
+    authKey = amxd_dm_findf(&dm, "SSH.AuthorizedKey.anotherTest.");
+    assert_null(authKey);
+
+    file = fopen("/home/ssh_lan/.ssh/authorized_keys", "r");
+    assert_null(file);
 }
 
 void test_dropbear_cmd_args(UNUSED void** state) {

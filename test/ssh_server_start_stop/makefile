@@ -17,7 +17,7 @@ MOCK_WRAP = amxp_proc_ctrl_new \
             netmodel_openQuery_getFirstParameter \
             netmodel_closeQuery \
             amxb_get \
-            amxb_be_who_has
+            amxb_be_who_has           
 
 
 LDFLAGS += -g $(addprefix $(WRAP_FUNC),$(MOCK_WRAP))

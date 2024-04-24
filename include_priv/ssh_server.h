@@ -66,6 +66,7 @@ extern "C"
 #include <amxc/amxc_macros.h>
 #include <amxp/amxp.h>
 #include <amxp/amxp_proc_info.h>
+#include <amxp/amxp_dir.h>
 #include <amxm/amxm.h>
 
 #include <amxd/amxd_types.h>

@@ -75,5 +75,7 @@ void test_ssh_server_destroy_action_can_not_be_used_for_other_action(void** stat
 void test_ssh_server_allow_all_ipvx(void** state);
 void test_dropbear_cmd_args(void** state);
 void test_ssh_group_settings(void** state);
+void test_ssh_add_authkey(void** state);
+void test_ssh_del_authkey(void** state);
 
 #endif // __SSH_SERVER_START_STOP_H__

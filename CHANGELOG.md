@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.10 - 2024-04-26(09:31:03 +0000)
+
+### Other
+
+- [SSH] Fix defaults for wan instance
+
 ## Release v0.6.9 - 2024-04-24(15:27:25 +0000)
 
 ### Other

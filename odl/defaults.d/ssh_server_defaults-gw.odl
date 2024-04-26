@@ -26,6 +26,8 @@
                 parameter Interface = "${ip_intf_wan}";
                 parameter Port = 22;
                 parameter AllowPasswordLogin = true;
+                parameter AllowAllIPv4 = 1;
+                parameter AllowAllIPv6 = 1;
                 parameter '${prefix_}GroupRestriction' = "Device.Users.Group.ssh_wan-group.";
             }
         }

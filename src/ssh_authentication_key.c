@@ -99,7 +99,7 @@ exit:
     return ret;
 }
 
-static bool query_ssh_user(char* userPath, char** user) {
+static bool query_ssh_user(char* userPath, char** user, int32_t* userId, int32_t* groupId) {
     SAH_TRACEZ_INFO(ME, "ssh_server_query_ssh_group");
     amxb_bus_ctx_t* bus_ctx = amxb_be_who_has("Users");
     amxc_string_t templ_str;
@@ -115,32 +115,35 @@ static bool query_ssh_user(char* userPath, char** user) {
         goto exit;
     }
 
-    amxc_string_setf(&templ_str, "%s", userPath);
+    amxc_string_setf(&templ_str, "%s.", userPath);
     amxc_string_replace(&templ_str, "Device.", "", UINT32_MAX);
-    amxc_string_append(&templ_str, ".Username", 1);
     amxc_string_replace(&templ_str, "..", ".", UINT32_MAX);
-
     if(amxb_get(bus_ctx, amxc_string_get(&templ_str, 0), 0, &res, 5) != AMXB_STATUS_OK) {
         SAH_TRACEZ_ERROR(ME, "Failed to get SSH user '%s'", userPath);
         goto exit;
     }
 
-    tmp = GET_CHAR(GETI_ARG(GETI_ARG(&res, 0), 0), "Username");
+    tmp = GETP_CHAR(&res, "0.0.Username");
+    if(tmp == NULL) {
+        goto exit;
+    }
+    *user = strdup(tmp);
+    *userId = GETP_INT32(&res, "0.0.UserID");
 
-    if(!tmp) {
+    amxc_string_setf(&templ_str, "%s.", GETP_CHAR(&res, "0.0.GroupParticipation"));
+    if(amxb_get(bus_ctx, amxc_string_get(&templ_str, 0), 0, &res, 5) != AMXB_STATUS_OK) {
         goto exit;
     }
 
-    *user = strdup(tmp);
+    *groupId = GETP_INT32(&res, "0.0.GroupID");
     ret = true;
-
 exit:
     amxc_string_clean(&templ_str);
     amxc_var_clean(&res);
     return ret;
 }
 
-static bool get_key_path(char* user, char** keyPath) {
+static bool get_key_path(char* user, int32_t uid, int32_t gid, char** keyPath) {
     amxc_string_t path;
     bool ret = false;
     amxc_string_init(&path, 0);
@@ -160,7 +163,7 @@ static bool get_key_path(char* user, char** keyPath) {
     // Check if .ssh directory exists
     if(!amxp_dir_is_directory(amxc_string_get(&path, 0))) {
         // Directory does not exist, create it
-        if(amxp_dir_make(amxc_string_get(&path, 0), 0600)) {
+        if(amxp_dir_owned_make(amxc_string_get(&path, 0), 0755, uid, gid)) {
             SAH_TRACEZ_ERROR(ME, "Error creating .ssh directory");
             goto exit;
         }
@@ -201,7 +204,10 @@ static int add_server_authkeys_to_file(amxd_object_t* obj) {
         char* key = amxd_object_get_value(cstring_t, instance, "Key", NULL);
         char* user = NULL;
         char* keyPath = NULL;
+        int32_t uid = 0;
+        int32_t gid = 0;
         FILE* keyfile = NULL;
+        int fd;
 
         if(string_empty(userPath) || string_empty(key)) {
             goto err;
@@ -210,12 +216,12 @@ static int add_server_authkeys_to_file(amxd_object_t* obj) {
         SAH_TRACEZ_INFO(ME, "authentication instance: %s  key: %s",
                         amxd_object_get_name(instance, AMXD_OBJECT_NAMED), key);
 
-        query_ssh_user(userPath, &user);
-        if(string_empty(user)) {
+        query_ssh_user(userPath, &user, &uid, &gid);
+        if((string_empty(user)) || (uid == 0) || (gid == 0)) {
             goto err;
         }
 
-        get_key_path(user, &keyPath);
+        get_key_path(user, uid, gid, &keyPath);
         if(string_empty(keyPath)) {
             goto err;
         }
@@ -236,6 +242,20 @@ static int add_server_authkeys_to_file(amxd_object_t* obj) {
 
         if(fwrite("\n", sizeof(char), 1, keyfile) != 1) {
             SAH_TRACEZ_ERROR(ME, "authentication instance: %s unable to write newline to %s: %s", amxd_object_get_name(instance, AMXD_OBJECT_NAMED), keyPath, strerror(errno));
+            fclose(keyfile);
+            goto err;
+        }
+
+        fd = fileno(keyfile);
+
+        if(fchown(fd, uid, gid) == -1) {
+            SAH_TRACEZ_ERROR(ME, "Failed to set owner and group to key file");
+            fclose(keyfile);
+            goto err;
+        }
+
+        if(fchmod(fd, S_IRUSR | S_IWUSR) == -1) {
+            SAH_TRACEZ_ERROR(ME, "Failed to set permissions to key file");
             fclose(keyfile);
             goto err;
         }

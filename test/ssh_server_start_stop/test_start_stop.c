@@ -413,6 +413,10 @@ int __wrap_amxb_get(UNUSED amxb_bus_ctx_t* const bus_ctx,
     amxc_var_set(cstring_t, groupname, "testgroup");
     amxc_var_t* username = amxc_var_add_new_key(elem, "Username");
     amxc_var_set(cstring_t, username, "ssh_lan");
+    amxc_var_t* uid = amxc_var_add_new_key(elem, "UserID");
+    amxc_var_set(uint32_t, uid, 100);
+    amxc_var_t* gui = amxc_var_add_new_key(elem, "GroupID");
+    amxc_var_set(uint32_t, gui, 100);
     return 0;
 }
 

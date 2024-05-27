@@ -147,14 +147,15 @@ static bool get_key_path(char* user, int32_t uid, int32_t gid, char** keyPath) {
     amxc_string_t path;
     bool ret = false;
     amxc_string_init(&path, 0);
-    if(string_empty(user)) {
-        goto exit;
-    }
 
-    if(strcmp(user, "root") == 0) {
+    if(uid == 0) {
         amxc_string_setf(&path, "%s", AUTHORIZED_KEY);
         *keyPath = amxc_string_take_buffer(&path);
         ret = true;
+        goto exit;
+    }
+
+    if(string_empty(user)) {
         goto exit;
     }
 
@@ -216,8 +217,9 @@ static int add_server_authkeys_to_file(amxd_object_t* obj) {
         SAH_TRACEZ_INFO(ME, "authentication instance: %s  key: %s",
                         amxd_object_get_name(instance, AMXD_OBJECT_NAMED), key);
 
-        query_ssh_user(userPath, &user, &uid, &gid);
-        if((string_empty(user)) || (uid == 0) || (gid == 0)) {
+
+        if(!query_ssh_user(userPath, &user, &uid, &gid)) {
+            SAH_TRACEZ_ERROR(ME, "Failed to query %s", userPath);
             goto err;
         }
 

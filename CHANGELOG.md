@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.12 - 2024-05-27(18:59:29 +0000)
+
+### Other
+
+- [SSH] Check UserID instead of Username to decide where to place ssh keys
+
 ## Release v0.6.11 - 2024-04-30(11:26:19 +0000)
 
 ### Other

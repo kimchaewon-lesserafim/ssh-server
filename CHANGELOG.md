@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.13 - 2024-06-10(10:40:52 +0000)
+
+### Other
+
+- [SSH WAN] SSH Server Remote access with PRPL Parameter
+
 ## Release v0.6.12 - 2024-05-27(18:59:29 +0000)
 
 ### Other

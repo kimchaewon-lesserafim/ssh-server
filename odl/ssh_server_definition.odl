@@ -209,7 +209,7 @@
              * Active SSH session list.
              * @version 10.1
              */
-            object Session[] {
+            %read-only object Session[] {
                 counted with SessionNumberOfEntries;
 
                 /**

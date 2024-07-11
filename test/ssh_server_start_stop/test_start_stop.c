@@ -1366,6 +1366,8 @@ void test_dropbear_cmd_args(UNUSED void** state) {
     cmd_it = amxc_array_it_get_next(cmd_it);
     assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-E");
     cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-R");
+    cmd_it = amxc_array_it_get_next(cmd_it);
     assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-s");
     cmd_it = amxc_array_it_get_next(cmd_it);
     assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-w");
@@ -1381,6 +1383,12 @@ void test_dropbear_cmd_args(UNUSED void** state) {
     assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-I180");
     cmd_it = amxc_array_it_get_next(cmd_it);
     assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-Gtestgroup");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-r/etc/config/ssh_server/dropbear_rsa_host_key");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-r/etc/config/ssh_server/dropbear_ecdsa_host_key");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-r/etc/config/ssh_server/dropbear_ed25519_host_key");
     cmd_it = amxc_array_it_get_next(cmd_it);
     assert_null(cmd_it);
 
@@ -1403,6 +1411,8 @@ void test_dropbear_cmd_args(UNUSED void** state) {
     cmd_it = amxc_array_it_get_next(cmd_it);
     assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-E");
     cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-R");
+    cmd_it = amxc_array_it_get_next(cmd_it);
     assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-s");
     cmd_it = amxc_array_it_get_next(cmd_it);
     assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-w");
@@ -1418,6 +1428,12 @@ void test_dropbear_cmd_args(UNUSED void** state) {
     assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-K300");
     cmd_it = amxc_array_it_get_next(cmd_it);
     assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-I180");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-r/etc/config/ssh_server/dropbear_rsa_host_key");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-r/etc/config/ssh_server/dropbear_ecdsa_host_key");
+    cmd_it = amxc_array_it_get_next(cmd_it);
+    assert_string_equal((const char*) amxc_array_it_get_data(cmd_it), "-r/etc/config/ssh_server/dropbear_ed25519_host_key");
     cmd_it = amxc_array_it_get_next(cmd_it);
     assert_null(cmd_it); // No group configured
 }

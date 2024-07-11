@@ -1,5 +1,6 @@
 %config {
     prefix_ = "X_TEST_SUITE_";
+    hostkey-path = "/etc/config/ssh_server/";
 }
 
 include "../../odl/ssh_server_definition.odl";

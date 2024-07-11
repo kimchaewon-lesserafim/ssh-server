@@ -69,6 +69,7 @@
 
 #include "ssh_server.h"
 #include "ssh_server_dropbear_ctrl.h"
+#include "dm_ssh_server.h"
 
 int dropbear_ctrl_build_cmd(amxc_array_t* cmd, amxc_var_t* settings) {
 
@@ -76,6 +77,7 @@ int dropbear_ctrl_build_cmd(amxc_array_t* cmd, amxc_var_t* settings) {
     amxc_array_append_data(cmd, strdup("-F"));
     // Use stderr instead of default syslog
     amxc_array_append_data(cmd, strdup("-E"));
+    amxc_array_append_data(cmd, strdup("-R"));
 
     if(!GET_BOOL(settings, CFG_ALLOW_PWD_LOGIN)) {
         amxc_array_append_data(cmd, strdup("-s"));
@@ -156,6 +158,25 @@ int dropbear_ctrl_build_cmd(amxc_array_t* cmd, amxc_var_t* settings) {
 
             amxc_string_clean(&ssh_group_cfg);
         }
+    }
+
+    {
+        const char* ssh_hostkey_path = GETP_CHAR(ssh_server_get_config(), "hostkey-path");
+        amxc_string_t ssh_hostkey_cfg;
+        amxc_string_init(&ssh_hostkey_cfg, 0);
+        SAH_TRACEZ_INFO(ME, "rsa hostkey:%s%s", ssh_hostkey_path, CFG_SSH_RSA_HOSTKEY);
+        amxc_string_setf(&ssh_hostkey_cfg, "-r%s%s", ssh_hostkey_path, CFG_SSH_RSA_HOSTKEY);
+        amxc_array_append_data(cmd, amxc_string_take_buffer(&ssh_hostkey_cfg));
+
+        SAH_TRACEZ_INFO(ME, "ecdsa hostkey:%s%s", ssh_hostkey_path, CFG_SSH_ECDSA_HOSTKEY);
+        amxc_string_setf(&ssh_hostkey_cfg, "-r%s%s", ssh_hostkey_path, CFG_SSH_ECDSA_HOSTKEY);
+        amxc_array_append_data(cmd, amxc_string_take_buffer(&ssh_hostkey_cfg));
+
+        SAH_TRACEZ_INFO(ME, "ed25519 hostkey:%s%s", ssh_hostkey_path, CFG_SSH_ED25519_HOSTKEY);
+        amxc_string_setf(&ssh_hostkey_cfg, "-r%s%s", ssh_hostkey_path, CFG_SSH_ED25519_HOSTKEY);
+        amxc_array_append_data(cmd, amxc_string_take_buffer(&ssh_hostkey_cfg));
+
+        amxc_string_clean(&ssh_hostkey_cfg);
     }
 
     for(uint32_t i = 0; i < amxc_array_capacity(cmd); i++) {

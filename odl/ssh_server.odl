@@ -63,6 +63,7 @@
     name = "ssh_server";
     storage-type = "odl";
     storage-path = "${rw_data_path}/${name}";
+    hostkey-path = "/etc/config/ssh_server/";
     odl = {
         load-dm-events = false,
         dm-load = true,

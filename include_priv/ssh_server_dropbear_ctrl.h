@@ -69,6 +69,9 @@ extern "C"
 #define CFG_KEEP_ALIVE "keepalive"
 #define CFG_IDLE_TIMEOUT "idle_timeout"
 #define CFG_SSH_GROUP "ssh_group_restriction"
+#define CFG_SSH_RSA_HOSTKEY "dropbear_rsa_host_key"
+#define CFG_SSH_ECDSA_HOSTKEY "dropbear_ecdsa_host_key"
+#define CFG_SSH_ED25519_HOSTKEY "dropbear_ed25519_host_key"
 
 // command builder
 int PRIVATE dropbear_ctrl_build_cmd(amxc_array_t* cmd, amxc_var_t* settings);

@@ -69,6 +69,7 @@
 
 #include <debug/sahtrace.h>
 #include <debug/sahtrace_macros.h>
+#include <debug/user_trace.h>
 
 #include "dm_ssh_server.h"
 
@@ -562,6 +563,8 @@ static bool ssh_server_dropbear_parse_session_start(const char* output, ssh_serv
     port_str = strndup(output + pmatch[4].rm_so,
                        pmatch[4].rm_eo - pmatch[4].rm_so);
 
+    USER_TRACE_WARNING(TRACE_CAT_SYSTEM, "[Authentication][SSH][SUCCESS] User='%s'", user);
+
     SAH_TRACEZ_INFO(ME, "Parsed PID='%s',"
                     "User='%s',"
                     "IPAddress='%s' "
@@ -758,6 +761,8 @@ static bool ssh_server_dropbear_parse_failed_attempt(const char* output, ssh_ser
        (port_str == NULL)) {
         goto exit;
     }
+
+    USER_TRACE_WARNING(TRACE_CAT_SYSTEM, "[Authentication][SSH][FAILED] User='%s'", user);
 
     SAH_TRACEZ_INFO(ME, "Parsed PID='%s', User='%s', IPAddress='%s', and Port='%s'",
                     pid_str, user, ipaddr, port_str);

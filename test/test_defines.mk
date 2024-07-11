@@ -14,4 +14,4 @@ CFLAGS += -Werror -Wall -Wextra -Wno-attributes\
 		   -Wno-format-nonliteral \
 		  $(shell pkg-config --cflags cmocka) -pthread
 LDFLAGS += -fkeep-inline-functions -fkeep-static-functions \
-		   $(shell pkg-config --libs cmocka) -lamxb -lamxc -lamxp -lamxd -lamxo -ldl -lpthread
+		   $(shell pkg-config --libs cmocka) -lamxb -lamxc -lamxp -lamxd -lamxo -ldl -lpthread -lsahtrace

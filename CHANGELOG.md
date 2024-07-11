@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.16 - 2024-07-11(06:48:16 +0000)
+
+### Fixes
+
+- [LOG]The Home CPE SHALL have the ability to log all attempts...
+
 ## Release v0.6.15 - 2024-07-11(05:56:43 +0000)
 
 ### Other

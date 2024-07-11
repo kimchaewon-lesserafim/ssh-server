@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.15 - 2024-07-11(05:56:43 +0000)
+
+### Other
+
+- Configure dropbear to store config into /etc/config
+
 ## Release v0.6.14 - 2024-07-02(11:50:08 +0000)
 
 ### Other

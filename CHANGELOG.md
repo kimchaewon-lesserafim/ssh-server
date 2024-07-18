@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.17 - 2024-07-18(14:34:27 +0000)
+
+### Other
+
+- [PRPL][CI] ssh-server: random: SSH.Server.{i}.Session datamodel is missing
+
 ## Release v0.6.16 - 2024-07-11(06:48:16 +0000)
 
 ### Fixes

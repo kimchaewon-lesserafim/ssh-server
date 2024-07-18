@@ -63,6 +63,9 @@
 #include <errno.h>
 #include <sys/stat.h>
 #include <regex.h>
+#include <unistd.h>
+#include <stddef.h>
+#include <sys/types.h>
 
 #include <netmodel/client.h>
 #include <netmodel/common_api.h>
@@ -809,36 +812,51 @@ exit:
 
 void PRIVATE ssh_server_read_subproc(int fd, void* priv) {
     SAH_TRACEZ_INFO(ME, "ssh_server_read_subproc");
-    char* line = NULL;
-    size_t len = 0;
-    ssize_t read = 0;
-    FILE* fp = NULL;
+    char buffer[1024] = "";
+    ssize_t bytesRead = 0;
     ssh_server_instance_t* ssh_server = (ssh_server_instance_t*) priv;
-    // Dup because fclose closes the fd as well and thus stops the reading
-    int _fd = dup(fd);
-    fp = fdopen(_fd, "r");
 
     when_null_trace(ssh_server, exit, ERROR, "SSH server is null");
-    when_null_trace(fp, exit, ERROR, "unable to open dropbear log: %s", strerror(errno));
 
-    while((read = getline(&line, &len, fp)) != -1) {
-        SAH_TRACEZ_INFO(ME, "Dropbear stderr with length %zu:%s", read, line);
+    int pos = -1;
+    char* substr = NULL;
 
-        amxc_string_append(&ssh_server->log, line, read);
+    while(1) {
+        // Use a loop to handle EINTR and read data
+        while((bytesRead = read(fd, buffer, sizeof(buffer) - 1)) > 0) {
+            buffer[bytesRead] = '\0'; // Null-terminate the buffer
+            amxc_string_append(&ssh_server->log, buffer, bytesRead);
 
-        if((read > 0) && (line[read - 1] == '\n')) {
-            if(!ssh_server_dropbear_parse_session_start(amxc_string_get(&ssh_server->log, 0), ssh_server) &&
-               !ssh_server_dropbear_parse_session_end(amxc_string_get(&ssh_server->log, 0), ssh_server) &&
-               !ssh_server_dropbear_parse_failed_attempt(amxc_string_get(&ssh_server->log, 0), ssh_server)) {
-                SAH_TRACEZ_INFO(ME, "Dropbear output did not match with regex");
+            // Parse log entries while there are newlines
+            while((pos = amxc_string_search(&ssh_server->log, "\n", 0)) != -1) {
+                substr = amxc_string_dup(&ssh_server->log, 0, pos + 1);
+                if(!ssh_server_dropbear_parse_session_start(substr, ssh_server) &&
+                   !ssh_server_dropbear_parse_session_end(substr, ssh_server) &&
+                   !ssh_server_dropbear_parse_failed_attempt(substr, ssh_server)) {
+                    SAH_TRACEZ_INFO(ME, "Dropbear output did not match with regex");
+                }
+                amxc_string_remove_at(&ssh_server->log, 0, pos + 1);
+                free(substr);
+                substr = NULL;
             }
-            amxc_string_reset(&ssh_server->log);
+            // we don't reset the ssh_server->log as there might be data left that does not contain newline yet...
+        }
+
+        if(bytesRead == 0) {
+            // End of file
             break;
+        } else if(bytesRead == -1) {
+            // Handle read errors
+            if(errno == EINTR) {
+                // Interrupted by a signal, retry the read
+                continue;
+            } else {
+                SAH_TRACEZ_ERROR(ME, "Error reading data: %s (%d)", strerror(errno), errno);
+                break;
+            }
         }
     }
 
-    fclose(fp);
-    free(line);
 exit:
     return;
 }

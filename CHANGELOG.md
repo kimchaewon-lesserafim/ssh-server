@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.19 - 2024-07-25(11:14:45 +0000)
+
+### Other
+
+- [ssh-server] Error message is confusing
+
 ## Release v0.6.18 - 2024-07-23(07:44:21 +0000)
 
 ### Fixes

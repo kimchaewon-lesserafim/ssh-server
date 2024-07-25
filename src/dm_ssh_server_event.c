@@ -850,6 +850,9 @@ void PRIVATE ssh_server_read_subproc(int fd, void* priv) {
             if(errno == EINTR) {
                 // Interrupted by a signal, retry the read
                 continue;
+            } else if(errno == EAGAIN) {
+                // No data available to read
+                break;
             } else {
                 SAH_TRACEZ_ERROR(ME, "Error reading data: %s (%d)", strerror(errno), errno);
                 break;

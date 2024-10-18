@@ -20,7 +20,7 @@ configs:
     description: "Build ssh server plugin"
   CONFIG_SAH_AMX_SSH_SERVER_ORDER:
     depends: SAH_AMX_SSH_SERVER
-    default: 25
+    default: 26
     type: int
     description: "start up order of ssh server plugin"
   CONFIG_SAH_AMX_SSH_SERVER_SOP:
@@ -67,10 +67,6 @@ artifacts:
   destination: "/etc/amx/ssh_server/defaults.d"
   symbolic: True
   only: CONFIG_GATEWAY
-- source: "/etc/amx/ssh_server/defaults.ap.d"
-  destination: "/etc/amx/ssh_server/defaults.d"
-  symbolic: True
-  only: CONFIG_ACCESSPOINT & !CONFIG_GATEWAY
 - source: "output/$(MACHINE)/object/ssh-server.so"
   destination: "/usr/lib/amx/ssh_server/ssh_server.so"
   permissions: "0644"

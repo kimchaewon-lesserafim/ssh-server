@@ -52,6 +52,7 @@ endif
 	$(INSTALL) -D -p -m 0755 scripts/ssh-server.sh $(DEST)$(INITDIR)/$(COMPONENT)
 	$(INSTALL) -D -p -m 0755 scripts/reset_stop_ssh.sh $(DEST)/usr/bin/reset_hard_ssh
 	$(INSTALL) -D -p -m 0755 scripts/reset_stop_ssh.sh $(DEST)/usr/bin/reset_soft_ssh
+	$(INSTALL) -D -p -m 0660 acl/cwmpd/$(COMPONENT).json $(DEST)$(ACLDIR)/cwmpd/$(COMPONENT).json
 
 package: all
 	$(INSTALL) -D -p -m 0644 odl/ssh_server.odl $(PKGDIR)/etc/amx/ssh_server/ssh_server.odl
@@ -83,6 +84,7 @@ endif
 	$(INSTALL) -D -p -m 0755 scripts/ssh-server.sh $(PKGDIR)$(INITDIR)/$(COMPONENT)
 	$(INSTALL) -D -p -m 0755 scripts/reset_stop_ssh.sh $(PKGDIR)/usr/bin/reset_hard_ssh
 	$(INSTALL) -D -p -m 0755 scripts/reset_stop_ssh.sh $(PKGDIR)/usr/bin/reset_soft_ssh
+	$(INSTALL) -D -p -m 0660 acl/cwmpd/$(COMPONENT).json $(PKGDIR)$(ACLDIR)/cwmpd/$(COMPONENT).json
 	cd $(PKGDIR) && $(TAR) -czvf ../$(COMPONENT)-$(VERSION).tar.gz .
 	cp $(PKGDIR)../$(COMPONENT)-$(VERSION).tar.gz .
 	make -C packages

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.23 - 2024-10-24(10:20:13 +0000)
+
+### Other
+
+- [Generic][TR069] - Not possible to fetch the full datamodel via tr069
+
 ## Release v0.6.22 - 2024-09-10(07:09:53 +0000)
 
 ### Other

@@ -3,4 +3,4 @@ variables:
   BUILD_TARGET: ssh-server
 
 include:
-  - remote: 'https://gitlab.com/soft.at.home/ci/gitlab-ci/raw/main/ambiorix-default-pipeline.yml'
+  - remote: 'https://gitlab.com/prpl-foundation/tooling/yml-templates/raw/dev_documentation_gen/.component-pipeline.yml'

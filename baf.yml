@@ -107,6 +107,8 @@ dependencies:
     min: "*"
   - name: "libnetmodel"
     min: "*"
+  - name: "serviceid"
+    min: "*"
   runtime:
   - name: "libamxb"
   - name: "libamxc"

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.24 - 2024-11-04(10:00:46 +0000)
+
+### Other
+
+- [ssh-server] ssh tests failing on sgv2 and ib3 because it fails to start
+
 ## Release v0.6.23 - 2024-10-24(10:20:13 +0000)
 
 ### Other

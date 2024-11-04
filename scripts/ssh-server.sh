@@ -10,14 +10,16 @@ prepare(){
         mkdir -p /etc/config/ssh_server/odl
     fi
     $(. /etc/init.d/dropbear 2>/dev/null && hk_generate_as_needed)
-    for file in /etc/dropbear/*_key; do
-        dest="/etc/config/ssh_server/$(basename $file)"
-        if [ ! -f "$dest" ]; then
-            mv "$file" "$dest"
-        else
-            rm "$file"
-        fi
-    done
+    if [ -d /etc/dropbear ] && ls /etc/dropbear/*_key >/dev/null 2>&1; then
+        for file in /etc/dropbear/*_key; do
+            dest="/etc/config/ssh_server/$(basename "$file")"
+            if [ ! -f "$dest" ]; then
+                mv "$file" "$dest"
+            else
+                rm "$file"
+            fi
+        done
+    fi
 }
 
 case $1 in

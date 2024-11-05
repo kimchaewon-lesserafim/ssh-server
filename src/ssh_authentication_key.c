@@ -217,10 +217,11 @@ static int add_server_authkeys_to_file(amxd_object_t* obj) {
         SAH_TRACEZ_INFO(ME, "authentication instance: %s  key: %s",
                         amxd_object_get_name(instance, AMXD_OBJECT_NAMED), key);
 
-
-        if(!query_ssh_user(userPath, &user, &uid, &gid)) {
-            SAH_TRACEZ_ERROR(ME, "Failed to query %s", userPath);
-            goto err;
+        if(strcmp(userPath, "root")) {
+            if(!query_ssh_user(userPath, &user, &uid, &gid)) {
+                SAH_TRACEZ_ERROR(ME, "Failed to query %s", userPath);
+                goto err;
+            }
         }
 
         get_key_path(user, uid, gid, &keyPath);

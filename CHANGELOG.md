@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.25 - 2024-11-05(07:53:09 +0000)
+
+### Other
+
+- [SOP][SSH] The SSH key authentication keeps asking for a password
+
 ## Release v0.6.24 - 2024-11-04(10:00:46 +0000)
 
 ### Other

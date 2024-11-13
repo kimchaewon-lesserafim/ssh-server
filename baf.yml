@@ -1,0 +1,123 @@
+name: ssh-server
+
+short_description: "Process Controller Data Model - dropbear"
+long_description: ""
+
+type: plugin 
+category: amx
+
+urls:
+  opensource: "https://gitlab.com/prpl-foundation/components/core/plugins/ssh-server"
+
+licenses:
+- name: "BSD-2-Clause-Patent"
+
+configs:
+  CONFIG_SAH_AMX_SSH_SERVER:
+    super: True
+    default: y
+    type: bool
+    description: "Build ssh server plugin"
+  CONFIG_SAH_AMX_SSH_SERVER_ORDER:
+    depends: SAH_AMX_SSH_SERVER
+    default: 26
+    type: int
+    description: "start up order of ssh server plugin"
+  CONFIG_SAH_AMX_SSH_SERVER_SOP:
+    depends: SAH_AMX_SSH_SERVER
+    default: n
+    type: bool
+    description: "Build ssh server plugin for SOP" 
+makefiles:
+  compile:
+    - directory: "src"
+  clean:
+    - directory: "src"
+  test:
+    - directory: "test"
+      target: "run"
+    - directory: "test"
+      target: "coverage"
+doc:
+  parser: "amx"
+  odl: "odl/ssh_server_definition.odl"
+
+artifacts:
+- source: "odl/ssh_server.odl"
+  destination: "/etc/amx/ssh_server/ssh_server.odl"
+  permissions: "0644"
+- source: "odl/ssh_server_definition.odl"
+  destination: "/etc/amx/ssh_server/ssh_server_definition.odl"
+  permissions: "0644"
+- source: "odl/ssh_server_extra.odl"
+  destination: "/etc/amx/ssh_server/ssh_server_extra.odl"
+  permissions: "0644"
+- source: "odl/$(COMPONENT)_mapping.odl"
+  destination: "/etc/amx/tr181-device/extensions/01_device-ssh-server_mapping.odl"
+  permissions: "0644"
+- source: "odl/defaults.gw.d/*.odl"
+  destination: "/etc/amx/ssh_server/defaults.gw.d/"
+  permissions: "0644"
+  only: CONFIG_GATEWAY
+- source: "odl/defaults.ap.d/*.odl"
+  destination: "/etc/amx/ssh_server/defaults.ap.d/"
+  permissions: "0644"
+  only: CONFIG_ACCESSPOINT
+- source: "/etc/amx/ssh_server/defaults.gw.d"
+  destination: "/etc/amx/ssh_server/defaults.d"
+  symbolic: True
+  only: CONFIG_GATEWAY
+- source: "output/$(MACHINE)/object/ssh-server.so"
+  destination: "/usr/lib/amx/ssh_server/ssh_server.so"
+  permissions: "0644"
+  version: False
+- source: "$(BINDIR)/amxrt"
+  destination: "$(BINDIR)/ssh_server"
+  symbolic: "True"
+- source: "scripts/ssh-server.sh"
+  destination: "$(INITDIR)/$(COMPONENT)"
+  permissions: "0755"
+  debug:
+    order: $(CONFIG_SAH_AMX_SSH_SERVER_ORDER)
+  init:
+    start: $(CONFIG_SAH_AMX_SSH_SERVER_ORDER)
+    stop: $(CONFIG_SAH_AMX_SSH_SERVER_ORDER)
+- source: "scripts/reset_stop_ssh.sh"
+  destination: "/usr/bin/reset_hard_ssh"
+  permissions: "0755"
+- source: "scripts/reset_stop_ssh.sh"
+  destination: "/usr/bin/reset_soft_ssh"
+  permissions: "0755"
+
+dependencies:
+  compile:
+  - name: "libamxb"
+    min: "*"
+  - name: "libamxc"
+    min: "*"
+  - name: "libamxp"
+    min: "*"
+  - name: "libamxd"
+    min: "*"
+  - name: "libamxo"
+    min: "*"
+  - name: "libamxm"
+    min: "*"
+  - name: "libsahtrace"
+    min: "*"
+  - name: "libnetmodel"
+    min: "*"
+  - name: "serviceid"
+    min: "*"
+  runtime:
+  - name: "libamxb"
+  - name: "libamxc"
+  - name: "libamxp"
+  - name: "libamxd"
+  - name: "libamxo"
+  - name: "libamxp"
+  - name: "libamxm"
+  - name: "amxrt"
+  - name: "mod-dmext"
+  - name: "libsahtrace"
+  - name: "libnetmodel"

@@ -42,10 +42,6 @@ ifeq ($(CONFIG_GATEWAY),y)
 	$(INSTALL) -d -m 0755 $(DEST)/etc/amx/ssh_server
 	ln -sfr $(DEST)/etc/amx/ssh_server/defaults.gw.d $(DEST)/etc/amx/ssh_server/defaults.d
 endif
-ifeq ($(and $(CONFIG_ACCESSPOINT),$(if $(CONFIG_GATEWAY),,y)),y)
-	$(INSTALL) -d -m 0755 $(DEST)/etc/amx/ssh_server
-	ln -sfr $(DEST)/etc/amx/ssh_server/defaults.ap.d $(DEST)/etc/amx/ssh_server/defaults.d
-endif
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/object/ssh-server.so $(DEST)/usr/lib/amx/ssh_server/ssh_server.so
 	$(INSTALL) -d -m 0755 $(DEST)$(BINDIR)
 	ln -sfr $(DEST)$(BINDIR)/amxrt $(DEST)$(BINDIR)/ssh_server
@@ -71,11 +67,6 @@ ifeq ($(CONFIG_GATEWAY),y)
 	$(INSTALL) -d -m 0755 $(PKGDIR)/etc/amx/ssh_server
 	rm -f $(PKGDIR)/etc/amx/ssh_server/defaults.d
 	ln -sfr $(PKGDIR)/etc/amx/ssh_server/defaults.gw.d $(PKGDIR)/etc/amx/ssh_server/defaults.d
-endif
-ifeq ($(and $(CONFIG_ACCESSPOINT),$(if $(CONFIG_GATEWAY),,y)),y)
-	$(INSTALL) -d -m 0755 $(PKGDIR)/etc/amx/ssh_server
-	rm -f $(PKGDIR)/etc/amx/ssh_server/defaults.d
-	ln -sfr $(PKGDIR)/etc/amx/ssh_server/defaults.ap.d $(PKGDIR)/etc/amx/ssh_server/defaults.d
 endif
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/object/ssh-server.so $(PKGDIR)/usr/lib/amx/ssh_server/ssh_server.so
 	$(INSTALL) -d -m 0755 $(PKGDIR)$(BINDIR)

@@ -70,9 +70,11 @@ int ssh_server_cleanup(UNUSED amxd_object_t* templ,
         ssh_server_disable_fw_services(instance);
 
         dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
-        proc_fd = amxp_subproc_open_fd(dropbear_ctrl->proc, STDERR_FILENO);
+        proc_fd = amxp_subproc_open_fd(dropbear_ctrl->proc,
+        STDERR_FILENO);
         if(proc_fd != -1) {
-            amxo_connection_remove(ssh_server_get_parser(), proc_fd);
+            amxo_connection_remove(ssh_server_get_parser(),
+            proc_fd);
         }
         amxp_proc_ctrl_delete(&dropbear_ctrl);
 

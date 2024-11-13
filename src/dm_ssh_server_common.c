@@ -78,7 +78,10 @@ void ssh_server_fetch_settings(amxd_object_t* instance, amxc_var_t* settings) {
     amxc_var_init(&data);
     amxc_var_set_type(settings, AMXC_VAR_ID_HTABLE);
 
-    amxd_object_get_params(instance, &data, amxd_dm_access_private);
+    amxd_object_get_params(instance, &data, 
+    
+    
+    amxd_dm_access_private);
     for(int i = 0; mapper[i].param_name != NULL; i++) {
         amxc_var_t* setting = GET_ARG(&data, mapper[i].param_name);
         amxc_var_set_key(settings, mapper[i].setting_name, setting, AMXC_VAR_FLAG_DEFAULT);

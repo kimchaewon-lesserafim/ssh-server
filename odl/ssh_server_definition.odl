@@ -62,7 +62,7 @@
              * Needs to be present at Device.Users.<Group>
              * @version 10.1
              */
-            %persistent string '${prefix_}GroupRestriction' = "" {
+            %persistent string '${global_vendor_prefix_}GroupRestriction' = "" {
                 on action validate call check_is_object_ref { "'Device.Users.'" = "Users." };
                 on action write call set_object_ref;
                 on action destroy call destroy_object_ref;
@@ -258,8 +258,8 @@
              * SSH failed attempts list.
              * @version 10.1
              */
-            %persistent object '${prefix_}FailedAttempt'[] {
-                counted with '${prefix_}FailedAttemptNumberOfEntries';
+            %persistent object '${global_vendor_prefix_}FailedAttempt'[] {
+                counted with '${global_vendor_prefix_}FailedAttemptNumberOfEntries';
 
                 /**
                  * A non-volatile unique key used to reference this instance.
@@ -305,7 +305,7 @@
              * SSH statistics list.
              * @version 10.1
              */
-            %persistent object '${prefix_}Stats' {
+            %persistent object '${global_vendor_prefix_}Stats' {
                 /**
                  * The number of failed attempts since upgrade or firstboot.
                  * @version 10.1
@@ -393,7 +393,7 @@
 
     on event "dm:object-changed" call ssh_server_ssh_group_changed
         filter 'path matches "SSH\.Server\.[0-9]+\.$" && 
-                contains("parameters.${prefix_}GroupRestriction")';
+                contains("parameters.${global_vendor_prefix_}GroupRestriction")';
 
     on event "dm:instance-added" call ssh_server_authorized_keys_changed
         filter 'path matches "SSH\.AuthorizedKey\.$"';

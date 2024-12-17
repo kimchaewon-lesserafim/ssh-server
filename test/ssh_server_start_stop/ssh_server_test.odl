@@ -1,5 +1,5 @@
 %config {
-    prefix_ = "X_TEST_SUITE_";
+    global_vendor_prefix_ = "X_TEST_SUITE_";
     hostkey-path = "/etc/config/ssh_server/";
 }
 
@@ -13,7 +13,7 @@ include "../../odl/ssh_server_definition.odl";
             parameter Port = 2222;
             parameter AllowAllIPv4 = true;
             parameter AllowAllIPv6 = true;
-            parameter '${prefix_}GroupRestriction' = "Device.Users.Group.root-group";
+            parameter '${global_vendor_prefix_}GroupRestriction' = "Device.Users.Group.root-group";
         }
         instance add (0,"") {
             parameter Port = 2223;

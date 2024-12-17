@@ -109,7 +109,7 @@ amxo_parser_t* ssh_server_get_parser(void) {
 }
 
 const char* ssh_server_get_vendor_prefix(void) {
-    amxc_var_t* setting = amxo_parser_get_config(ssh_server_get_parser(), "prefix_");
+    amxc_var_t* setting = amxo_parser_get_config(ssh_server_get_parser(), "global_vendor_prefix_");
     const char* prefix = amxc_var_constcast(cstring_t, setting);
     return (prefix != NULL) ? prefix : "";
 }

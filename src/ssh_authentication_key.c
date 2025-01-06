@@ -104,11 +104,13 @@ static bool query_ssh_user(char* userPath, char** user, int32_t* userId, int32_t
     amxb_bus_ctx_t* bus_ctx = amxb_be_who_has("Users");
     amxc_string_t templ_str;
     amxc_var_t res;
+    amxc_var_t csv;
     const char* tmp = NULL;
     bool ret = false;
 
     amxc_string_init(&templ_str, 0);
     amxc_var_init(&res);
+    amxc_var_init(&csv);
 
     when_null_trace(bus_ctx, exit, ERROR, "No bus_ctx");
     if(string_empty(userPath)) {
@@ -130,7 +132,9 @@ static bool query_ssh_user(char* userPath, char** user, int32_t* userId, int32_t
     *user = strdup(tmp);
     *userId = GETP_INT32(&res, "0.0.UserID");
 
-    amxc_string_setf(&templ_str, "%s.", GETP_CHAR(&res, "0.0.GroupParticipation"));
+    amxc_var_set(csv_string_t, &csv, GETP_CHAR(&res, "0.0.GroupParticipation"));
+    amxc_var_cast(&csv, AMXC_VAR_ID_LIST);
+    amxc_string_setf(&templ_str, "%s.", GET_CHAR(amxc_var_get_first(&csv), NULL));
     if(amxb_get(bus_ctx, amxc_string_get(&templ_str, 0), 0, &res, 5) != AMXB_STATUS_OK) {
         goto exit;
     }
@@ -140,6 +144,7 @@ static bool query_ssh_user(char* userPath, char** user, int32_t* userId, int32_t
 exit:
     amxc_string_clean(&templ_str);
     amxc_var_clean(&res);
+    amxc_var_clean(&csv);
     return ret;
 }
 

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.26 - 2025-01-06(07:57:16 +0000)
+
+### Other
+
+- [SSH] The SSH key authentication keeps asking for a password  when utilizing the user ssh_lan or ssh_wan
+
 ## Release v0.6.25 - 2024-11-05(07:53:09 +0000)
 
 ### Other

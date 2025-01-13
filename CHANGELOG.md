@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.27 - 2025-01-13(14:44:11 +0000)
+
+### Other
+
+- [runlevel] move from compiletime to runtime AP/GW selection
+- adapt synt to prpl-foundation
+
 ## Release v0.6.26 - 2025-01-06(07:57:16 +0000)
 
 ### Other

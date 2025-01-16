@@ -28,7 +28,7 @@
                 parameter AllowPasswordLogin = true;
                 parameter AllowAllIPv4 = 1;
                 parameter AllowAllIPv6 = 1;
-                parameter '${prefix_}GroupRestriction' = "Device.Users.Group.ssh_wan-group.";
+                parameter '${global_vendor_prefix_}GroupRestriction' = "Device.Users.Group.ssh_wan-group.";
             }
         }
     }

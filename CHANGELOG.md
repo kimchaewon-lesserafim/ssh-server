@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.7.1 - 2025-02-04(14:02:46 +0000)
+
+### Other
+
+- [SSH][Random] - Session Not added / Session unexpectedly removed
+
 ## Release v0.7.0 - 2025-01-31(12:34:54 +0000)
 
 ### Other

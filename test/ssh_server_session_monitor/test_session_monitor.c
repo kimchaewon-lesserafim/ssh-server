@@ -92,27 +92,6 @@ static void _handle_events_no_print(void) {
     }
 }
 
-static void read_sigalrm(void) {
-    sigset_t mask;
-    int sfd;
-    struct signalfd_siginfo fdsi;
-    ssize_t s;
-
-    sigemptyset(&mask);
-    sigaddset(&mask, SIGALRM);
-
-    sigprocmask(SIG_BLOCK, &mask, NULL);
-
-    sfd = signalfd(-1, &mask, 0);
-    s = read(sfd, &fdsi, sizeof(struct signalfd_siginfo));
-    assert_int_equal(s, sizeof(struct signalfd_siginfo));
-    if(fdsi.ssi_signo == SIGALRM) {
-        printf("Got SIGALRM\n");
-    } else {
-        printf("Read unexpected signal\n");
-    }
-}
-
 static void test_timer_callback(UNUSED amxp_timer_t* const timer,
                                 void* data) {
     amxp_proc_ctrl_t* proc = (amxp_proc_ctrl_t*) data;
@@ -481,11 +460,6 @@ void test_ssh_monitors_session(UNUSED void** state) {
     assert_string_equal(status, "Running");
     free(status);
 
-    print_message("wait sig alrm");
-    read_sigalrm();
-    amxp_timers_calculate();
-    amxp_timers_check();
-
     session_start(ssh_server, "user", "192.168.1.100", 6666, 1111);
     session_start(ssh_server, "dre", "fd35:2e30:4632:0:e6c6:7348:3946:257f", 6667, 1112);
     session_start_fragmented(ssh_server, "root", "192.168.1.55", 6668, 1113);
@@ -582,10 +556,6 @@ void test_ssh_monitors_session(UNUSED void** state) {
 
     assert_int_equal(nbsessions, 2);
     assert_int_equal(amxd_object_get_value(uint32_t, server, "SessionNumberOfEntries", NULL), 2);
-
-    read_sigalrm();
-    amxp_timers_calculate();
-    amxp_timers_check();
 }
 
 void test_ssh_monitors_failed_attempt(UNUSED void** state) {
@@ -616,11 +586,6 @@ void test_ssh_monitors_failed_attempt(UNUSED void** state) {
     status = amxd_object_get_value(cstring_t, server, "State", NULL);
     assert_string_equal(status, "Running");
     free(status);
-
-    print_message("wait sig alrm");
-    read_sigalrm();
-    amxp_timers_calculate();
-    amxp_timers_check();
 
     session_start(ssh_server, "user", "192.168.1.100", 6666, 1111);
     session_failed(ssh_server, "user", "192.168.1.100", 6666, 1111);
@@ -703,10 +668,6 @@ void test_ssh_monitors_failed_attempt(UNUSED void** state) {
     failedAttempt = NULL;
     session_stop(ssh_server, "user", "192.168.1.100", 6666, 1111);
     handle_events();
-
-    read_sigalrm();
-    amxp_timers_calculate();
-    amxp_timers_check();
 }
 
 static void regex_no_match_non_start_end_lines(regex_t* regex, int nmatch) {
@@ -952,11 +913,6 @@ void test_ssh_monitors_stress_test(UNUSED void** state) {
     assert_string_equal(status, "Running");
     free(status);
 
-    print_message("wait sig alrm");
-    read_sigalrm();
-    amxp_timers_calculate();
-    amxp_timers_check();
-
     for(i = 0; i < NB_SESSIONS; i++) {
         session_start(ssh_server, "user", "192.168.1.100", 9999 + i, 26666 + i);
         _handle_events_no_print();
@@ -966,8 +922,4 @@ void test_ssh_monitors_stress_test(UNUSED void** state) {
         session_stop(ssh_server, "user", "192.168.1.100", 9999 + i, 26666 + i);
         _handle_events_no_print();
     }
-
-    read_sigalrm();
-    amxp_timers_calculate();
-    amxp_timers_check();
 }

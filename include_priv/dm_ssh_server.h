@@ -77,7 +77,6 @@ regex_t* PRIVATE ssh_server_get_session_end_regex(void);
 regex_t* PRIVATE ssh_server_get_failed_attempt_regex(void);
 amxo_parser_t* PRIVATE ssh_server_get_parser(void);
 const char* PRIVATE ssh_server_get_vendor_prefix(void);
-void PRIVATE ssh_server_start_monitor(void);
 int PRIVATE ssh_server_cleanup(amxd_object_t* templ,
                                amxd_object_t* instance,
                                void* priv);

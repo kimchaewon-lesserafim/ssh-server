@@ -84,92 +84,6 @@ typedef struct _ssh_server {
 
 static ssh_server_t app;
 
-static int ssh_server_check_sessions(UNUSED amxd_object_t* templ,
-                                     amxd_object_t* instance,
-                                     UNUSED void* priv) {
-    amxd_trans_t transaction;
-    int retval = -1;
-    size_t num_elemenents = 0;
-    ssh_server_instance_t* ssh_server = instance->priv;
-    amxp_proc_ctrl_t* dropbear_ctrl = (amxp_proc_ctrl_t*) ssh_server->proc_ctrl;
-
-    if(amxc_var_type_of(&dropbear_ctrl->child_proc_pids) != AMXC_VAR_ID_LIST) {
-        return retval;
-    }
-
-    amxd_object_t* sessions_obj = amxd_object_get_child(ssh_server->object, "Session");
-    when_null(sessions_obj, exit);
-
-    amxd_trans_init(&transaction);
-    amxd_trans_set_attr(&transaction, amxd_tattr_change_ro, true);
-
-    amxd_object_for_each(instance, child_it, sessions_obj) {
-        amxd_object_t* instance_obj = amxc_llist_it_get_data(child_it, amxd_object_t, it);
-        uint32_t curr_pid = amxd_object_get_value(uint32_t, instance_obj, "PID", NULL);
-        bool gotya = false;
-
-        amxc_var_for_each(child_pid, &dropbear_ctrl->child_proc_pids) {
-            uint32_t session_pid = amxc_var_dyncast(uint32_t, child_pid);
-
-            if(curr_pid == session_pid) {
-                gotya = true;
-                break;
-            }
-        }
-
-        if(!gotya) {
-            SAH_TRACEZ_INFO(ME, "Removing non-existing Session with PID %d", curr_pid);
-            amxd_trans_select_object(&transaction, sessions_obj);
-            amxd_trans_del_inst(&transaction, amxd_object_get_index(instance_obj), NULL);
-        }
-        num_elemenents++;
-    }
-
-    retval = amxd_trans_apply(&transaction, ssh_server_get_dm());
-    if(retval != amxd_status_ok) {
-        SAH_TRACEZ_ERROR(ME, "Deletion of Session instance failed: %d", retval);
-    }
-
-    // if not the same amount of members -> probably missed one session to create
-    const amxc_llist_t* pids = amxc_var_constcast(amxc_llist_t,
-                                                  &dropbear_ctrl->child_proc_pids);
-    if((NULL != pids) && (amxc_llist_size(pids) != num_elemenents)) {
-        SAH_TRACEZ_ERROR(ME, "Number of sessions '%zu' do not correspond to the "
-                         "number of processes '%zu'",
-                         num_elemenents,
-                         amxc_llist_size(pids));
-    }
-
-    amxd_trans_clean(&transaction);
-exit:
-    return retval;
-}
-
-static void ssh_server_check(UNUSED amxp_timer_t* const timer,
-                             UNUSED void* data) {
-    amxd_object_t* servers = amxd_dm_findf(app.dm, "SSH.Server");
-    amxd_object_for_all(servers,
-                        "[ State == 'Running' ].",
-                        ssh_server_check_sessions,
-                        NULL);
-}
-
-void ssh_server_start_monitor(void) {
-    amxc_var_t* child_mon = GET_ARG(&app.parser->config, "dropbear-child-monitor");
-    bool is_enabled = GETP_BOOL(child_mon, "enable");
-    uint32_t interval = amxc_var_dyncast(uint32_t, GET_ARG(child_mon, "interval"));
-
-    if(is_enabled) {
-        amxp_timer_set_interval(app.timer, interval);
-
-        if(amxp_timer_get_state(app.timer) != amxp_timer_running) {
-            amxp_timer_start(app.timer, interval);
-        }
-    } else {
-        amxp_timer_stop(app.timer);
-    }
-}
-
 amxd_dm_t* ssh_server_get_dm(void) {
     return app.dm;
 }
@@ -254,7 +168,6 @@ static int ssh_init(amxd_dm_t* dm, amxo_parser_t* parser) {
     app.parser = parser;
     netmodel_initialize();
     load_modules(amxd_dm_findf(dm, "SSH"));
-    amxp_timer_new(&app.timer, ssh_server_check, NULL);
 
     // To reuse the regex for successful connection
     const char* regex_conn_ok_str = "^\\[([0-9]+)\\].*[Aa]uth succeeded.*'(.*)'.*from ([a-fA-F0-9:\\.]+):([0-9]+)\n{0,1}$";
@@ -279,7 +192,6 @@ static int ssh_init(amxd_dm_t* dm, amxo_parser_t* parser) {
 }
 
 static int ssh_clean(UNUSED amxd_dm_t* dm, UNUSED amxo_parser_t* parser) {
-    amxp_timer_delete(&app.timer);
     cleanup_ssh_servers();
     netmodel_cleanup();
     unload_modules();

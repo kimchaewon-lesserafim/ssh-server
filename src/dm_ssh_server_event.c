@@ -168,7 +168,6 @@ static int ssh_server_start(UNUSED amxd_object_t* templ,
             if(retval == 0) {
                 ssh_server_update_internal_state(server, (void*) "Running");
                 ssh_server->pid = amxp_subproc_get_pid(dropbear_ctrl->proc);
-                ssh_server_start_monitor();
             } else {
                 ssh_server_disable_fw_services(server);
                 ssh_server_update_internal_state(server, (void*) "Error");
@@ -406,7 +405,6 @@ static void ssh_server_proc_stopped(UNUSED const char* const event_name,
                 if(retval == 0) {
                     ssh_server_update_internal_state(instance_obj, (void*) "Running");
                     ssh_server->pid = amxp_subproc_get_pid(dropbear_ctrl->proc);
-                    ssh_server_start_monitor();
                 } else {
                     ssh_server_disable_fw_services(instance_obj);
                     ssh_server_update_internal_state(instance_obj, (void*) "Error");

@@ -1,3 +1,0 @@
-%config {
-    %global global_vendor_prefix_ = "X_TEST-COM_";
-}

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.8.1 - 2025-03-25(14:42:32 +0000)
+
+### Other
+
+- [Plugin] [ssh-server] Upgrading the prefix call to a global reference introduced functional regressions.
+
 ## Release v0.8.0 - 2025-03-21(14:20:47 +0000)
 
 ### Other

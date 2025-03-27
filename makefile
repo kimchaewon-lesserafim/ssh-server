@@ -39,8 +39,8 @@ install: all
 	$(INSTALL) -d -m 0755 $(DEST)$(BINDIR)
 	ln -sfr $(DEST)$(BINDIR)/amxrt $(DEST)$(BINDIR)/ssh_server
 	$(INSTALL) -D -p -m 0755 scripts/ssh-server.sh $(DEST)$(INITDIR)/$(COMPONENT)
-	$(INSTALL) -D -p -m 0755 scripts/reset_stop_ssh.sh $(DEST)/usr/bin/reset_hard_ssh
-	$(INSTALL) -D -p -m 0755 scripts/reset_stop_ssh.sh $(DEST)/usr/bin/reset_soft_ssh
+	$(INSTALL) -D -p -m 0755 scripts/reset_stop_ssh.sh $(DEST)/usr/bin/reset_hard_zz_ssh
+	$(INSTALL) -D -p -m 0755 scripts/reset_stop_ssh.sh $(DEST)/usr/bin/reset_soft_zz_ssh
 
 package: all
 	$(INSTALL) -D -p -m 0644 odl/ssh_server.odl $(PKGDIR)/etc/amx/ssh_server/ssh_server.odl
@@ -58,8 +58,8 @@ package: all
 	rm -f $(PKGDIR)$(BINDIR)/ssh_server
 	ln -sfr $(PKGDIR)$(BINDIR)/amxrt $(PKGDIR)$(BINDIR)/ssh_server
 	$(INSTALL) -D -p -m 0755 scripts/ssh-server.sh $(PKGDIR)$(INITDIR)/$(COMPONENT)
-	$(INSTALL) -D -p -m 0755 scripts/reset_stop_ssh.sh $(PKGDIR)/usr/bin/reset_hard_ssh
-	$(INSTALL) -D -p -m 0755 scripts/reset_stop_ssh.sh $(PKGDIR)/usr/bin/reset_soft_ssh
+	$(INSTALL) -D -p -m 0755 scripts/reset_stop_ssh.sh $(PKGDIR)/usr/bin/reset_hard_zz_ssh
+	$(INSTALL) -D -p -m 0755 scripts/reset_stop_ssh.sh $(PKGDIR)/usr/bin/reset_soft_zz_ssh
 	cd $(PKGDIR) && $(TAR) -czvf ../$(COMPONENT)-$(VERSION).tar.gz .
 	cp $(PKGDIR)../$(COMPONENT)-$(VERSION).tar.gz .
 	make -C packages

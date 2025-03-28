@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.8.2 - 2025-03-28(09:02:17 +0000)
+
+### Fixes
+
+- the reset_hard_ssh script should be the last to be executed
+
+### Other
+
+- -  DHCPv4 Server still disabled despite device has a WAN IP address
+
 ## Release v0.8.1 - 2025-03-25(14:42:32 +0000)
 
 ### Other

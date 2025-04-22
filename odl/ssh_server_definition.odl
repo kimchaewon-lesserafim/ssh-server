@@ -36,16 +36,19 @@
              * A non-volatile unique key used to reference this instance.
              * @version 1.0
              */
-            %unique %key string Alias {
-                    on action validate call check_maximum_length 64;
+            %persistent %unique %key string Alias {
+                on action validate call check_maximum_length 64;
+                userflags %upc;
             }
 
             /**
              * Enables or disables this server.
              * @version 1.0
              */
-            %persistent bool Enable = false;
-
+            %persistent bool Enable  {
+                userflags %upc;
+                default false;
+            }
             /**
              * The internal state of this ssh server.
              * Enumeration of: Disabled, Enabled, Running, Stopped, Error.
@@ -62,10 +65,12 @@
              * Needs to be present at Device.Users.<Group>
              * @version 10.1
              */
-            %persistent string '${global_vendor_prefix_}GroupRestriction' = "" {
+            %persistent string '${global_vendor_prefix_}GroupRestriction' {
                 on action validate call check_is_object_ref { "'Device.Users.'" = "Users." };
                 on action write call set_object_ref;
                 on action destroy call destroy_object_ref;
+                userflags %upc;
+                default "";
             }
 
             /**
@@ -85,8 +90,10 @@
              * 6 only ipv6 supported
              * @version 1.0
              */
-            %protected %persistent uint8 IPVersion = 0 {
+            %protected %persistent uint8 IPVersion {
                 on action validate call check_enum [ 0, 4, 6];  
+                userflags %upc;
+                default 0;
             }
 
             /**
@@ -97,15 +104,18 @@
             %persistent string Interface {
                 on action write call set_object_ref_simple;
                 on action validate call check_maximum_length 256;
+                userflags %upc;
             }
 
             /**
              * Port on which the server is listening for SSH remote login requests
              * @version 10.1
              */
-            %persistent uint32 Port = 22 {
+            %persistent uint32 Port {
                 on action validate call check_minimum 1;
                 on action validate call check_maximum 65535;
+                userflags %upc;
+                default 22;
             }
 
             /**
@@ -113,8 +123,10 @@
              * after IdleTimeout amount of seconds. A value of 0 disables this feature.	
              * @version 10.1
              */
-            %persistent uint32 IdleTimeout = 180 {
+            %persistent uint32 IdleTimeout {
                 on action validate call check_minimum 0;
+                userflags %upc;
+                default 180;
             }
 
             /**
@@ -122,59 +134,80 @@
              * A value of 0 disables this feature.	
              * @version 10.1
              */
-            %persistent uint32 KeepAlive = 300 {
+            %persistent uint32 KeepAlive {
                 on action validate call check_minimum 0;
+                userflags %upc;
+                default 300;
             }
 
             /**
              * SSH client may or may not login as root 
              * @version 10.1
              */ 
-            %persistent bool AllowRootLogin = false;
-
+            %persistent bool AllowRootLogin {
+                userflags %upc;
+                default false;
+            }
             /**
              * SSH Client may or may not login with a password 
              * @version 10.1
              */
-            %persistent bool AllowPasswordLogin = false;
-
+            %persistent bool AllowPasswordLogin {
+                userflags %upc;
+                default false;
+            }
             /**
              * SSH Client may or may not login as root with a password
              * @version 1.0
              */
-            %persistent bool AllowRootPasswordLogin = false;
-
+            %persistent bool AllowRootPasswordLogin {
+                userflags %upc;
+                default false;
+            }
             /**
              * Maximum authentication tries allowed before disconnect 
              * @version 10.1
              */
-            %persistent uint32 MaxAuthTries = 3;
-
+            %persistent uint32 MaxAuthTries {
+                userflags %upc;
+                default 3;
+            }
             /**
              * Allow access from any IPv4 address. The source prefixes defined in 
              * IPv4AllowedSourcePrefix will be ignored.	
              * @version 10.1
              */
-            %persistent bool AllowAllIPv4 = false;
+            %persistent bool AllowAllIPv4 {
+                userflags %upc;
+                default false;
+            }
 
             /**
              * Used by the firewall to restrict access to the list of IPv4 prefixes 
              * @version 1.0
              */
-            %persistent csv_string IPv4AllowedSourcePrefix = "";
+            %persistent csv_string IPv4AllowedSourcePrefix {
+                userflags %upc;
+                default "";
+            }
 
             /**
              * Allow access from any IPv6 address. The source prefixes defined in 
              * IPv6AllowedSourcePrefix will be ignored.	
              * @version 10.1
              */
-            %persistent bool AllowAllIPv6 = false;
-
+            %persistent bool AllowAllIPv6 {
+                userflags %upc;
+                default false;
+            }
             /**
              * Used by the firewall to restrict access to the list of IPv6 prefixes 
              * @version 1.0
              */
-            %persistent csv_string IPv6AllowedSourcePrefix = "";
+            %persistent csv_string IPv6AllowedSourcePrefix {
+                userflags %upc;
+                default "";
+            }
 
             /**
              * Server will be disabled after the AutoDisableDuration elapses. At the end,
@@ -184,8 +217,10 @@
              * Default is 0. Means activation is endless
              * @version 10.1
              */
-            %persistent uint32 AutoDisableDuration = 0;
-
+            %persistent uint32 AutoDisableDuration {
+                userflags %upc;
+                default 0;
+            }
             /**
              * Activation date
              * Indicates when the server has been enabled

@@ -3,4 +3,5 @@
 echo "Stopping ssh-server due to reset"
 
 # Stop SSH server
-/etc/init.d/ssh-server stop
+# Note:  the 'sleep' permit to execute the end of the reset script before closing the connection
+(sleep 1 && /etc/init.d/ssh-server stop )&

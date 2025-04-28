@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.8.3 - 2025-04-28(16:01:30 +0000)
+
+### Other
+
+- [UPGRADE][WEBUI] after upgrade, remote ssh parameters are lost
+
 ## Release v0.8.2 - 2025-03-28(09:02:17 +0000)
 
 ### Fixes

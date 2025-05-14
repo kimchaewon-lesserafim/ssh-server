@@ -45,4 +45,5 @@ DOCDIR ?= $(PREFIX)share/doc/ssh-server
 PROCMONDIR ?= $(PREFIX)lib/processmonitor/scripts
 
 # default config options
-CONFIG_SAH_AMX_SSH_SERVER_ORDER ?= 25
+CONFIG_SAH_AMX_SSH_SERVER_START_ORDER ?= 25
+CONFIG_SAH_AMX_SSH_SERVER_STOP_ORDER ?= 75

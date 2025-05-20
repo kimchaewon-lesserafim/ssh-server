@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.9.0 - 2025-05-20(10:44:42 +0000)
+
+### Fixes
+
+- closing the session can stop the reset_hard script (HOP-9585)
+
+### Other
+
+- - [SSH] RESET HARD not working
+
 ## Release v0.8.3 - 2025-04-28(16:01:30 +0000)
 
 ### Other

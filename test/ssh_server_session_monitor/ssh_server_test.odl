@@ -5,7 +5,7 @@ include "../../odl/ssh_server_definition.odl";
         enable = true,
         interval = 5000
     };
-    prefix_ = "X_PRPL-COM_";
+    global_vendor_prefix_ = "X_TEST-COM_";
 }
 
 %populate {

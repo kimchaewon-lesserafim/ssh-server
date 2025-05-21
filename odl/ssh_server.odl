@@ -57,7 +57,7 @@
 ** POSSIBILITY OF SUCH DAMAGE.
 **
 ****************************************************************************/
-#include "global_amxb_timeouts.odl";
+#include "global_variables.odl";
 
 %config {
     name = "ssh_server";

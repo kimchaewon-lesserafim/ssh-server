@@ -28,7 +28,6 @@ clean:
 install: all
 	$(INSTALL) -D -p -m 0644 odl/ssh_server.odl $(DEST)/etc/amx/ssh_server/ssh_server.odl
 	$(INSTALL) -D -p -m 0644 odl/ssh_server_definition.odl $(DEST)/etc/amx/ssh_server/ssh_server_definition.odl
-	$(INSTALL) -D -p -m 0644 odl/ssh_server_extra.odl $(DEST)/etc/amx/ssh_server/ssh_server_extra.odl
 	$(INSTALL) -D -p -m 0644 odl/$(COMPONENT)_mapping.odl $(DEST)/etc/amx/tr181-device/extensions/01_device-ssh-server_mapping.odl
 ifeq ($(CONFIG_GATEWAY),y)
 	$(INSTALL) -d -m 0755 $(DEST)//etc/amx/ssh_server/defaults.gw.d
@@ -57,7 +56,6 @@ endif
 package: all
 	$(INSTALL) -D -p -m 0644 odl/ssh_server.odl $(PKGDIR)/etc/amx/ssh_server/ssh_server.odl
 	$(INSTALL) -D -p -m 0644 odl/ssh_server_definition.odl $(PKGDIR)/etc/amx/ssh_server/ssh_server_definition.odl
-	$(INSTALL) -D -p -m 0644 odl/ssh_server_extra.odl $(PKGDIR)/etc/amx/ssh_server/ssh_server_extra.odl
 	$(INSTALL) -D -p -m 0644 odl/$(COMPONENT)_mapping.odl $(PKGDIR)/etc/amx/tr181-device/extensions/01_device-ssh-server_mapping.odl
 ifeq ($(CONFIG_GATEWAY),y)
 	$(INSTALL) -d -m 0755 $(PKGDIR)//etc/amx/ssh_server/defaults.gw.d

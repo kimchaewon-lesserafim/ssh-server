@@ -52,8 +52,6 @@ endif
 	$(INSTALL) -D -p -m 0755 scripts/reset_stop_ssh.sh $(DEST)/usr/bin/reset_hard_ssh
 	$(INSTALL) -D -p -m 0755 scripts/reset_stop_ssh.sh $(DEST)/usr/bin/reset_soft_ssh
 	$(INSTALL) -D -p -m 0660 acl/cwmpd/$(COMPONENT).json $(DEST)$(ACLDIR)/cwmpd/$(COMPONENT).json
-	sed -i "s/START=START_ORDER/START=$(CONFIG_SAH_AMX_SSH_SERVER_ORDER))/" $(DEST)$(INITDIR)/$(COMPONENT)
-	sed -i "s/STOP=STOP_ORDER/STOP=$(CONFIG_SAH_AMX_SSH_SERVER_ORDER))/" $(DEST)$(INITDIR)/$(COMPONENT)
 
 package: all
 	$(INSTALL) -D -p -m 0644 odl/ssh_server.odl $(PKGDIR)/etc/amx/ssh_server/ssh_server.odl
